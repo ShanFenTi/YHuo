@@ -12210,19 +12210,25 @@ window.__siteCalendar = (function () {
   // 进站门屏（2026-10-14，站长拍板「进入网站只显示极简导航栏点击开始才进入真正的首页」）：
   // reactbits.dev/c/components/card-nav 原版零依赖原生复刻（与按住确认/滑动确认/Rubber Segment 同口径）。
   // markup 在首页 main 里（.home-gate，坑 23 免同步）；门控类 html.gate-pending 由八页 head 片段判定
-  // （根路径 + 无 hash；常驻名义首页——每次根路径整页加载都演，会话旗标 yhuoGateDone 已退场）。本段职责：
+  // （根路径 + 无 hash + 首访未看过；2026-11-25 改回首访语义，localStorage yhuoGateSeenV1）。本段职责：
   // ① CardNav 动效：面板高度弹簧展开（原版 k=160·speed²、开 zeta=1-0.68·bounce 卡片错峰 lag 0.12、
   //    收 zeta=1）、三卡错峰浮起（easeOut cubic + translateY 26px + scale 0.97→1）、
   //    首次入场 clip-path 胶囊→整条展开 820ms + bar 子件错峰淡入、菜单词 Menu/收起 翻转、
   //    箭头 hover 斜飞（纯 CSS）、reduced-motion 全直达
   // ② 交互：菜单钮/外点/Esc 开合；「开始探索」= 收场（gate-out 整层淡出 420ms → 摘 gate-pending →
   //    节点回仓）；卡内链接 = 同步摘门后放行（pjax 正常换页）；深色钮 = 复用主题切换
-  // ③ pjax 调度（常驻名义首页，2026-10-14 站长拍板「我要这个常驻而不是只显示一次」）：回首页
-  //    __gateArm 重演整场、离开首页 __gateDisarm 摘门；9 秒 head 兜底已拆门的场景全部静默跳过
+  // ③ pjax 调度（首访语义）：首访收场后标记已看，离开首页 __gateDisarm 摘门；后续回首页
+  //    __gateArm 直接跳过、不重演；9 秒 head 兜底已拆门的场景全部静默跳过
   // ===============================================================
   (function () {
     var root = document.querySelector('.home-gate');
     var htmlEl = document.documentElement;
+    // 首访门屏（2026-11-25 站长「第一次进入网站显示」）：localStorage 标记已看过；
+    // ?gate=1 强制重看（调试/截图用）。标记在 teardown（真正进站）时写入。
+    var GATE_SEEN_KEY = 'yhuoGateSeenV1';
+    var gateForce = /[?&]gate=1(?:&|$)/.test(location.search || '');
+    function gateSeen() { try { return !!localStorage.getItem(GATE_SEEN_KEY); } catch (e) { return false; } }
+    function markGateSeen() { try { localStorage.setItem(GATE_SEEN_KEY, '1'); } catch (e) {} }
     // 非首页整页加载（子页/深链子页）：门屏引擎不在，但 pjax 调度钩子必须有人应答——否则
     // pjax 落地首页时 innerHTML 重插的 .home-gate 克隆无人接管，又成无门控浮层盖住真首页
     // （坑 44 同族，常驻模型下 arm 是 pjax 正路）。引擎不在就无法原地重演：arm 打门控类遮住
@@ -12230,7 +12236,7 @@ window.__siteCalendar = (function () {
     // pushState 成 /，等于刷新当前子页，「点首页没反应」）；disarm 摘类+清克隆兜底。
     if (!root) {
       window.__gateArm = function () {
-        htmlEl.classList.add('gate-pending');
+        if (gateForce || !gateSeen()) htmlEl.classList.add('gate-pending');
         location.replace('/');
       };
       window.__gateDisarm = function () {
@@ -12245,7 +12251,8 @@ window.__siteCalendar = (function () {
     // 引擎照常挂好）：之后 pjax 回首页 __gateArm 照样重演。钩子必须全程注册——pjax 重插的
     // .home-gate 克隆节点全靠 __gateArm 接管，漏注册会留下无门控的 fixed 浮层盖住真首页。
     var mainHost = root.parentNode; // pjax 只换 main.innerHTML，main 元素本身恒在——回仓挂点全程有效
-    var willPlay = !location.hash;
+    // 首访才演：已看过（且非 ?gate=1 强制）时整页落到 / 直接显示真首页，节点先摘掉。
+    var willPlay = !location.hash && (gateForce || !gateSeen());
     if (!willPlay && root.parentNode) root.parentNode.removeChild(root);
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var NARROW = 560;
@@ -12323,10 +12330,13 @@ window.__siteCalendar = (function () {
 
     // ---------- 收场进首页（CTA）与卡内直达 ----------
     function teardown() {
+      // 首访结束：写 localStorage 标记，之后整页回访/pjax 回首页都不再演（?gate=1 可强制重看）
+      markGateSeen();
+      gateForce = false; // 强制重看只作用于本次加载，pjax 回首页不再接力
       // 摘门控类：外壳件与真首页内容随 CSS 自然回归；本段监听随之静默（root 已出文档流）
       htmlEl.classList.remove('gate-pending', 'gate-out');
-      // 节点下场（不出局）：常驻名义首页——pjax 回首页/下次整页落到 / 时还要由 __gateArm 重新上场，
-      // 摘下后游离态由本段闭包持有（引用与监听全保留），上场时 arm 挂回 mainHost，重演零重建。
+      // 节点下场（不出局）：首访收场后标记已看，后续不再上场；游离态由本段闭包持有
+      // （引用与监听全保留），?gate=1 强制重看时 arm 挂回 mainHost，重演零重建。
       if (root && root.parentNode) root.parentNode.removeChild(root);
       armed = false;
       if (eng.raf) { cancelAnimationFrame(eng.raf); eng.raf = 0; }
@@ -12403,6 +12413,17 @@ window.__siteCalendar = (function () {
     // 打 gate-pending，arm 全责：打门控类 + 挂节点 + 弹簧/入场状态复位。
     function arm() {
       if (armed) return;
+      if (!gateForce && gateSeen()) {
+        // 首访已结束：pjax 回首页不再重演，但 innerHTML 会把 .home-gate 克隆原样插回来——
+        // 不收掉就是一层无门控的 fixed 浮层盖在真首页上（坑 44 同族）。连同引擎 root 一起清。
+        var stale = mainHost.querySelectorAll('.home-gate');
+        for (var si = 0; si < stale.length; si++) {
+          if (stale[si].parentNode) stale[si].parentNode.removeChild(stale[si]);
+        }
+        if (root.parentNode) root.parentNode.removeChild(root);
+        htmlEl.classList.remove('gate-pending', 'gate-out');
+        return;
+      }
       // pjax 重插的是 innerHTML 解析出的克隆（无监听无引擎）：先清掉，只认引擎手里的 root——
       // 否则克隆+root 双层 fixed 叠影，克隆还没有开合状态会挡住 root 的交互。
       var clones = mainHost.querySelectorAll('.home-gate');

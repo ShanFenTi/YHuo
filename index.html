@@ -175,17 +175,17 @@
   </script>
 
   <script>
-    // 进站门屏·首帧判定（2026-10-14，八页外壳同步，坑 23）：根路径整页加载且无 hash 才打
-    // html.gate-pending——门屏（首页 main 里的 .home-gate）从第一帧就位、真首页内容藏到门后，
-    // 原导航/回顶钮/外观圆钮/迷你播放条/页脚同步隐藏（CSS 门控，见 site.css「进站门屏」段），
-    // 防先闪一帧原首页再被门盖住。常驻名义首页（站长拍板「我要这个常驻而不是只显示一次」）：
-    // 每次根路径整页加载都演（刷新/新开标签；会话旗标 yhuoGateDone 机制随常驻语义退场）；
-    // 深链（/ 下带 hash 的锚点直达）、子页刷新不演；pjax 回首页由 common.js 门屏段
-    // __gateArm 重演整场（__gateDisarm 在离开首页时同步摘门）。
-    // 收场与直达都由 common.js 门屏段接管（摘 gate-pending + 门屏节点回仓不出局）；
+    // 进站门屏·首帧判定（2026-11-25 首访改版，八页外壳同步，坑 23）：根路径整页加载、无 hash、
+    // 且本浏览器从未看过门屏时才打 html.gate-pending——首次进入显示欢迎门屏；之后刷新/新标签/
+    // 回访/pjax 回首页都不再演。深链（/ 下带 hash 的锚点直达）不演；?gate=1 可强制重看（调试用）。
+    // 已看过标记 = localStorage yhuoGateSeenV1（common.js 门屏 teardown 时写入）；
+    // 门屏 markup 在首页 main 里（.home-gate），真首页内容与外壳件同步隐藏（CSS 门控，
+    // 见 site.css「进站门屏」段），防先闪一帧原首页。收场与直达由 common.js 门屏段接管；
     // 本片段只负责打类与无 JS 兜底。
     try {
-      if (location.pathname === '/' && !location.hash) {
+      var _gateSeen = false, _gateForce = /[?&]gate=1(?:&|$)/.test(location.search || '');
+      try { _gateSeen = !!localStorage.getItem('yhuoGateSeenV1'); } catch (e) {}
+      if (location.pathname === '/' && !location.hash && (_gateForce || !_gateSeen)) {
         document.documentElement.classList.add('gate-pending');
         // 无 JS 兜底：9 秒后仍没人接管（common.js 门屏段会挂 window.__gateTeardown）才摘类拆门——
         // 正常路径这段到点空跑，不会把演到一半的门屏强行拆掉。
@@ -271,11 +271,11 @@
     <!-- 顶部锚点 -->
     <div id="home"></div>
 
-    <!-- 进站门屏（2026-10-14，reactbits.dev CardNav 原生复刻；常驻名义首页）：仅本页有（不进八页外壳，坑 23 免同步）。
-         head 内联片段判定根路径+无 hash 才打 html.gate-pending（深链/子页不演；每次落到 / 都演——
-         刷新/新标签/pjax 回首页/后退前进全重演，会话旗标已退场）；
-         显示时原导航/回顶/外观钮/迷你条隐藏、真首页内容藏到门后——点「开始探索」收场进首页，
-         点卡内链接直达对应页（pjax 换页前 __gateDisarm 摘门、落地首页 __gateArm 重演）。
+    <!-- 进站门屏（2026-10-14，reactbits.dev CardNav 原生复刻；2026-11-25 改回首访语义）：仅本页有（不进八页外壳，坑 23 免同步）。
+         head 内联片段判定根路径+无 hash+localStorage 未见 yhuoGateSeenV1 才打 html.gate-pending——
+         首次进入显示，之后刷新/新标签/回访/pjax 回首页都不再演；?gate=1 可强制重看。
+         显示时原导航/回顶/外观钮/迷你条隐藏、真首页内容藏到门后——点「开始探索」收场进首页并写标记，
+         点卡内链接直达对应页（pjax 换页前 __gateDisarm 摘门并写标记）。
          演出/弹簧/收场全部 common.js 末尾「进站门屏」段接管；无 JS 时 9 秒兜底拆门、卡内链接照常跳转。 -->
     <section class="home-gate" id="homeGate" aria-label="站点导航">
       <nav class="gate-panel" id="gatePanel" aria-label="门屏导航">

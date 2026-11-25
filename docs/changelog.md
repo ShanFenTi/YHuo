@@ -1,5 +1,9 @@
 # 更新日志
 
+## 2026-11-25
+
+* **进站门屏改回首访语义（站长「这个界面能不能改成第一次进入网站显示」）**——门屏从 2026-10-14 的「每次落到 / 都演」改回「首次进入显示」：八页 head 首帧判定增加 localStorage `yhuoGateSeenV1`，只有根路径 + 无 hash + 未看过才打 `html.gate-pending`；common.js 门屏段在 teardown（点「开始探索」/点卡内链接/pjax 离开首页）时写标记，后续整页回访、刷新、新标签、pjax 回首页都不再重演。`?gate=1` 可强制重看（调试/截图用）。连带修两处：①强制模式只在本次加载生效，teardown 后 `gateForce` 复位，避免 pjax 回首页继续重演；②首访结束后 pjax 回首页会清掉 innerHTML 重插的 `.home-gate` 克隆，避免无门控 fixed 浮层盖住真首页（坑 44 同族）。八页 head 同步；check-code 五步过。
+
 ## 2026-11-12
 
 * **ReactBits 交互整合第一批 + /lab/ 效果实验室（站长「能加的尽量都加上去」）**——把 ReactBits 五类 218 个组件筛完后，按站内零依赖方式做了 49 个效果的独立页 `/lab/`（不接八页外壳、不进导航、`noindex`，6 组：全局质感/AI/首页相册/列表导航/卡片文字/主题背景），并把其中 10 个低风险效果接进正式页面：AI 思考态点阵波 + 三行轨迹 + 秒表（替换三点跳动）、听写麦克风胶囊（EQ + 计时）、留言板管理员移动端左滑删除（桌面保留删除钮）、课表提前量/每节时长拖动改值（ScrubField）+ 开关按压形变、文档阅读层上下缘渐进模糊、后台存储/用量条液面波、首页快捷入口指针光斑、问候语高光扫过。需要改布局/重做相册视图/动桌面导航的效果（ScrollExpand、HalftoneReveal、ChromaGrid、Masonry、StickerPeel、GooeyNav/PillNav、LineSidebar/AnimatedList 等）仍只留在 lab。**测试坑**：本地 wrangler 指纹钉 git HEAD，改 assets 后同 URL 吃 immutable 缓存——本次用 `--binding CF_PAGES_COMMIT_SHA=20261102f` 重启换指纹后复验。check-code 五步过。

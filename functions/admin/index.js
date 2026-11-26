@@ -196,7 +196,7 @@ try { document.documentElement.setAttribute('data-theme', localStorage.getItem('
       <button id="uploadBtn">上传</button>
     </div>
     <div class="video-mode-bar" id="videoModeBar" hidden>
-      <span class="meta2">首页视频播放</span>
+      <span class="meta2">预览页视频播放</span>
       <button type="button" class="ghost vm-chip" data-m="seq">顺序循环</button>
       <button type="button" class="ghost vm-chip" data-m="single">单视频循环</button>
       <button type="button" class="ghost vm-chip" data-m="random">随机播放</button>
@@ -418,6 +418,30 @@ try { document.documentElement.setAttribute('data-theme', localStorage.getItem('
       <div class="bgset-row" style="margin-top:10px">
         <button id="quoteAddBtn" class="ghost" type="button">添加一条</button>
         <button id="quoteSaveBtn" class="ghost" type="button">保存寄语</button>
+      </div>
+    </div>
+    <div class="section-card">
+      <p class="section-title">个人资料卡</p>
+      <p class="section-sub">首页右侧那张卡。昵称留空用超管用户名，签名留空用主页寄语第一条；额外链接留空则不显示（GitHub 固定引用项目地址）。</p>
+      <div class="form-grid">
+        <div class="field"><label for="pcName">昵称</label><input id="pcName" maxlength="20" placeholder="留空 = 超管用户名"></div>
+        <div class="field"><label for="pcBio">签名</label><input id="pcBio" maxlength="60" placeholder="留空 = 主页寄语第一条"></div>
+        <div class="field"><label for="pcBili">哔哩哔哩</label><input id="pcBili" maxlength="300" placeholder="https://space.bilibili.com/..."></div>
+        <div class="field"><label for="pcLinkLabel">其他链接名称</label><input id="pcLinkLabel" maxlength="12" placeholder="例如：博客"></div>
+        <div class="field"><label for="pcLinkUrl">其他链接地址</label><input id="pcLinkUrl" maxlength="300" placeholder="https://..."></div>
+      </div>
+      <div class="bgset-row" style="margin-top:10px">
+        <button id="pcSaveBtn" class="ghost" type="button">保存资料卡</button>
+        <span class="meta2" id="pcState"></span>
+      </div>
+    </div>
+    <div class="section-card">
+      <p class="section-title">站点公告</p>
+      <p class="section-sub">填一条公告显示在首页 banner 下方（可关闭）；访客关掉后不再看到这条，换成新内容会重新出现。留空保存即关闭公告。</p>
+      <textarea id="announceInput" rows="2" maxlength="200" style="width:100%" placeholder="例如：本周六 22:00~23:00 站点维护，期间可能短暂无法访问。"></textarea>
+      <div class="bgset-row" style="margin-top:10px">
+        <button id="announceSaveBtn" class="ghost" type="button">保存公告</button>
+        <span class="meta2" id="announceState">未设置</span>
       </div>
     </div>
     <div class="section-card">

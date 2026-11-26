@@ -1,4 +1,4 @@
-// GET /api/admin/appearance → 当前站点默认外观（accent/bg/quote/blur/flags）
+// GET /api/admin/appearance → 当前站点默认外观（accent/bg/quotes/blur/flags/player/announce）
 // PUT  /api/admin/appearance { accent } | { quote } | { blur } | { flags } → 分字段设置（哪个字段在就处理哪个）
 import { json } from '../../lib/util.js';
 import { ensureSchema } from '../../lib/migrate.js';
@@ -37,6 +37,22 @@ async function readPlayer(env) {
   return { mode: raw.mode === 'blog' ? 'blog' : 'mini' };
 }
 
+// 个人资料卡（2026-11-26）：昵称/签名/额外链接，空值 = 前台走默认
+async function readProfile(env) {
+  const out = { name: '', bio: '', bili: '', linkLabel: '', linkUrl: '' };
+  try {
+    const raw = JSON.parse((await getSetting(env, 'profile_config')) || 'null');
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      out.name = String(raw.name || '').slice(0, 20);
+      out.bio = String(raw.bio || '').slice(0, 60);
+      out.bili = String(raw.bili || '').slice(0, 300);
+      out.linkLabel = String(raw.linkLabel || '').slice(0, 12);
+      out.linkUrl = String(raw.linkUrl || '').slice(0, 300);
+    }
+  } catch {}
+  return out;
+}
+
 export async function onRequestGet({ env }) {
   await ensureSchema(env);
   const accent = await getSetting(env, 'accent');
@@ -45,7 +61,9 @@ export async function onRequestGet({ env }) {
   const blur = await getSetting(env, 'bg_blur');
   const flags = await readFlags(env);
   const player = await readPlayer(env);
-  return json({ ok: true, accent: accent || null, bg: bg || null, quotes, blur: blur === null ? null : parseInt(blur, 10) || 0, flags, player });
+  const announce = await getSetting(env, 'announce');
+  const profile = await readProfile(env);
+  return json({ ok: true, accent: accent || null, bg: bg || null, quotes, blur: blur === null ? null : parseInt(blur, 10) || 0, flags, player, announce: announce || '', profile });
 }
 
 // 寄语列表：优先读新的 quotes（JSON 数组），旧的单条 quote 自动并入
@@ -108,6 +126,41 @@ export async function onRequestPut({ request, env }) {
       .bind(String(blur))
       .run();
     return json({ ok: true, blur });
+  }
+  // 个人资料卡：昵称/签名/额外链接，全空 = 清除（前台走默认，2026-11-26）
+  if (body.profile !== undefined) {
+    const p = body.profile || {};
+    if (typeof p !== 'object' || Array.isArray(p)) return json({ ok: false, error: 'profile 需为对象' }, 400);
+    const clean = {
+      name: String(p.name || '').trim().slice(0, 20),
+      bio: String(p.bio || '').trim().slice(0, 60),
+      bili: String(p.bili || '').trim().slice(0, 300),
+      linkLabel: String(p.linkLabel || '').trim().slice(0, 12),
+      linkUrl: String(p.linkUrl || '').trim().slice(0, 300),
+    };
+    const empty = !clean.name && !clean.bio && !clean.bili && !clean.linkLabel && !clean.linkUrl;
+    if (empty) {
+      await env.DB.prepare("DELETE FROM site_settings WHERE key = 'profile_config'").run();
+      return json({ ok: true, profile: clean });
+    }
+    await env.DB
+      .prepare('INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .bind('profile_config', JSON.stringify(clean))
+      .run();
+    return json({ ok: true, profile: clean });
+  }
+  // 站点公告：纯文本 ≤200 字，空串 = 清除（前台首页 banner 下方一条可关闭窄条，2026-11-26）
+  if (body.announce !== undefined) {
+    const text = String(body.announce || '').trim().slice(0, 200);
+    if (!text) {
+      await env.DB.prepare("DELETE FROM site_settings WHERE key = 'announce'").run();
+      return json({ ok: true, announce: '' });
+    }
+    await env.DB
+      .prepare('INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .bind('announce', text)
+      .run();
+    return json({ ok: true, announce: text });
   }
   // 主页寄语（多条）：字符串数组，每条 ≤100 字、最多 20 条；空数组 = 恢复每日一言
   if (body.quotes !== undefined) {

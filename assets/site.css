@@ -288,11 +288,6 @@
       background: var(--brand-500);
       color: #fff;
     }
-    /* 首页时钟的毫秒与冒号染玫瑰（大标题区最显眼的点缀） */
-    html[data-accent='denia'] .clock-ms,
-    html[data-accent='denia'] .clock-colon {
-      color: color-mix(in srgb, var(--brand-500) 72%, var(--foreground));
-    }
     html[data-accent='denia'] ::-webkit-scrollbar-thumb {
       background: color-mix(in srgb, var(--brand-400) 45%, transparent);
     }
@@ -444,11 +439,6 @@
     html[data-accent='aemeath'] .nav-link.active {
       background: var(--brand-500);
       color: #fff;
-    }
-    /* 首页时钟的毫秒与冒号染电光粉（大标题区最显眼的点缀） */
-    html[data-accent='aemeath'] .clock-ms,
-    html[data-accent='aemeath'] .clock-colon {
-      color: color-mix(in srgb, var(--brand-500) 72%, var(--foreground));
     }
     html[data-accent='aemeath'] ::-webkit-scrollbar-thumb {
       background: color-mix(in srgb, var(--brand-400) 45%, transparent);
@@ -1405,16 +1395,6 @@
       box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seal-ink) 55%, transparent);
     }
 
-    /* ---- ⑤ hud 角标（时钟四角的取景框角）——CRT 款换磷光绿，别家淡化成直角细线 ---- */
-    html[data-accent='crt'] .hud-corner {
-      border-color: rgba(51, 255, 102, 0.75);
-    }
-    html[data-accent='win98'] .hud-corner,
-    html[data-accent='portal'] .hud-corner,
-    html[data-accent='oldbook'] .hud-corner {
-      border-color: color-mix(in srgb, var(--apple-foreground) 35%, transparent);
-    }
-
     /* ---- ⑥ 开关控件：圆润现代开关 → 方形滑块（Win98 复选框质感） ---- */
     html[data-accent='win98'] .switch-ui,
     html[data-accent='portal'] .switch-ui,
@@ -1823,29 +1803,6 @@
       html[data-accent='crt'] .nav-drawer-head,
       html[data-accent='oldbook'] .nav-drawer-head {
         border-bottom-width: 2px;
-      }
-      /* 通栏顶条在汉堡模式的高度：hero 顶部留白跟随（retro 下顶条更高 2px 底边） */
-      html[data-accent='win98'] .hero-section,
-      html[data-accent='portal'] .hero-section,
-      html[data-accent='crt'] .hero-section,
-      html[data-accent='oldbook'] .hero-section {
-        padding-top: 70px;
-      }
-    }
-    @media (max-width: 767px) {
-      html[data-accent='win98'] .hero-section,
-      html[data-accent='portal'] .hero-section,
-      html[data-accent='crt'] .hero-section,
-      html[data-accent='oldbook'] .hero-section {
-        padding-top: 72px;
-      }
-    }
-    @media (max-width: 480px) {
-      html[data-accent='win98'] .hero-section,
-      html[data-accent='portal'] .hero-section,
-      html[data-accent='crt'] .hero-section,
-      html[data-accent='oldbook'] .hero-section {
-        padding-top: 68px;
       }
     }
 
@@ -2516,16 +2473,295 @@
       padding: 0 6vw;
     }
 
-    /* ===== Hero / Clock Section ===== */
+    /* ===== 首页视觉区 banner（2026-11-25 A 版）：全宽图片轮播，接替原大时钟 ===== */
+    .home-banner {
+      position: relative;
+      width: 100vw;
+      margin-left: calc(50% - 50vw); /* 跳出 page-main 的 1080 容器做全宽出血；body 已 overflow-x:clip 兜底 */
+      height: 55vh;
+      min-height: 300px;
+      max-height: 620px;
+      overflow: hidden;
+      background: var(--apple-secondary); /* 层未注入/图未到时的主题色底，避免白闪 */
+      cursor: pointer;                    /* 点击切下一张（2026-11-26） */
+      user-select: none;
+    }
+
+    .home-banner:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -3px;
+    }
+
+    /* 图层次：每层绝对铺满、opacity 0/1 交叉淡入；Ken Burns 只动 transform（合成器属性铁律） */
+    .hb-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1; /* 层级分区：层 1 / 遮罩 2 / 文字 3（JS 只在 1↔0 间切新旧层，避免压过文字） */
+      opacity: 0;
+      transition: opacity 1500ms ease-in-out;
+      will-change: opacity;
+      transform: translateZ(0);
+      backface-visibility: hidden;
+    }
+
+    .hb-layer.is-on { opacity: 1; }
+
+    .hb-layer img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      transform: scale(1.03);
+      animation: hbKenBurns 7500ms ease-out forwards;
+    }
+
+    /* Ken Burns 只在激活层跑：切走即停，切回来从 1.03 重新推近 */
+    .hb-layer:not(.is-on) img { animation: none; }
+
+    @keyframes hbKenBurns {
+      from { transform: scale(1.03); }
+      to { transform: scale(1.13); }
+    }
+
+    /* 渐变遮罩：底部融进页面底色衔接信息带；顶部一条极淡暗角保顶栏胶囊对比度 */
+    .hb-shade {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        /* 只保留最底部一层薄雾（原来铺到 46% 会把图整个压成纸底色，波浪压上去看不见形状）；
+           真正的过渡交给 .hb-wave 的四层纸底波浪 */
+        /* 底部压暗：图在波浪区保持暗部，浅色纸底波浪才跳得出来（此前只有纸底渐变，白压白看不见） */
+        linear-gradient(to top, color-mix(in srgb, #000 30%, transparent) 0%, color-mix(in srgb, #000 12%, transparent) 10%, transparent 34%),
+        linear-gradient(to bottom, color-mix(in srgb, #000 34%, transparent), transparent 26%);
+    }
+
+    /* 底部波浪（2026-11-26，参考 Mizuki 首页）：4 层同路径、透明度递增、不同速度水平漂移。
+       波长 88 用户单位，位移取整数个波长即无缝循环；只用 transform（合成器铁律）。
+       自定义背景（波浪填的是纸底色，压在背景图上会突兀）与复古四主题（直角语言）不显示。 */
+    .hb-wave {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: clamp(76px, 13vh, 156px);
+      z-index: 2;
+      pointer-events: none;
+      line-height: 0;
+      /* 极淡的上缘阴影：浅色图（白裙/白背景）上也能看出"纸面轮廓" */
+      filter: drop-shadow(0 -6px 18px rgba(0, 0, 0, 0.16));
+    }
+
+    .hb-wave svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hb-wave use {
+      fill: var(--apple-background);
+      will-change: transform;
+      animation: hbWaveMove 58s linear infinite;
+    }
+
+    /* 位移改成一个完整波长后，同一 duration 下速度翻倍，故一并拉长：
+       24/34/44/58s ≈ 62/44/34/26 px/s（原 14/20/28/38s 配半波长 ≈53/37/27/20px/s） */
+    .hb-wave use.hb-w1 { opacity: 0.25; animation-duration: 24s; animation-delay: -3s; }
+    .hb-wave use.hb-w2 { opacity: 0.5; animation-duration: 34s; animation-delay: -6s; }
+    .hb-wave use.hb-w3 { opacity: 0.75; animation-duration: 44s; animation-delay: -9s; }
+    .hb-wave use.hb-w4 { opacity: 1; animation-duration: 58s; animation-delay: -12s; }
+
+    @keyframes hbWaveMove {
+      from { transform: translateX(0); }
+      /* 176 = 一个完整波长（用户单位）：路径每 88 只是「半个波」（谷→峰），
+         位移取 88 会让循环时相位翻转 180°（波峰瞬间变波谷）——这是之前「瞬间回到原始状态」的根因 */
+      to { transform: translateX(-176px); }
+    }
+
+    body.has-custom-bg .hb-wave,
+    html[data-accent='win98'] .hb-wave,
+    html[data-accent='portal'] .hb-wave,
+    html[data-accent='crt'] .hb-wave,
+    html[data-accent='oldbook'] .hb-wave { display: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hb-wave use { animation: none; }
+    }
+
+    /* 自定义背景图（body.has-custom-bg）时页面底不是纯色：底部改暗角过渡，避免「色带」硬接缝 */
+    body.has-custom-bg .hb-shade {
+      background:
+        linear-gradient(to top, rgba(0, 0, 0, 0.42), transparent 30%),
+        linear-gradient(to bottom, color-mix(in srgb, #000 34%, transparent), transparent 26%);
+    }
+
+    /* 文字层：白字 + 双层阴影（不压暗整图），与参考站同口径 */
+    .hb-text {
+      position: absolute;
+      z-index: 3;
+      left: 0;
+      right: 0;
+      bottom: 10vh;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 6vw;
+      pointer-events: none;
+    }
+
+    .hb-brand {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: clamp(2.6rem, 6vw, 4.4rem);
+      font-weight: 640;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      color: #fff;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), 0 10px 34px rgba(0, 0, 0, 0.35);
+    }
+
+    .hb-tagline {
+      margin: 10px 0 0;
+      font-size: clamp(0.92rem, 1.5vw, 1.06rem);
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.86);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (max-width: 900px) {
+      .home-banner { height: 46vh; min-height: 260px; }
+      .hb-text { bottom: 7vh; }
+    }
+
+    /* 复古四款的顶栏是实色通栏条（不是透明胶囊）：banner 下移一条顶条高度，图顶部不被切 */
+    html[data-accent='win98'] .home-banner,
+    html[data-accent='portal'] .home-banner,
+    html[data-accent='crt'] .home-banner,
+    html[data-accent='oldbook'] .home-banner {
+      margin-top: 52px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hb-layer { transition: none; }
+      .hb-layer img { animation: none; }
+    }
+
+    /* ===== 首页公告条（2026-11-26）=====
+       后台「外观 → 站点公告」发布，banner 下方一条可关闭窄条；空公告不占位（默认 display:none） */
+    .home-announce {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 1px 0;
+      padding: 10px 10px 10px 14px;
+      border-radius: calc(var(--radius) * 0.7);
+      border: 1px solid color-mix(in srgb, var(--primary) 24%, var(--apple-border));
+      background: color-mix(in srgb, var(--primary) 7%, var(--apple-secondary));
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .home-announce.show { display: flex; }
+
+    .ha-ico { flex: none; font-size: 14px; }
+
+    .ha-text {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      color: var(--apple-foreground);
+    }
+
+    .ha-close {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--apple-muted-foreground);
+      cursor: pointer;
+      transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+    }
+
+    .ha-close:hover {
+      background: color-mix(in srgb, var(--apple-foreground) 8%, transparent);
+      color: var(--apple-foreground);
+    }
+
+    .ha-close:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+    /* ===== 关于页站点数据（2026-11-26 改成独立数字小卡，原来是一张卡里的纯文字网格） ===== */
+    .sd-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .sd-cell {
+      padding: 14px 8px 12px;
+      border: 1px solid var(--apple-border);
+      border-radius: calc(var(--radius) * 0.7);
+      background: var(--apple-secondary);
+      text-align: center;
+      transition: border-color 220ms var(--ease-out);
+    }
+
+    .sd-cell:hover { border-color: color-mix(in srgb, var(--primary) 35%, var(--apple-border)); }
+
+    /* 深色下与承载卡同为 secondary 会糊成一片：掺页面底做一档凹槽（同首页磁贴规则） */
+    .dark .sd-cell { background: color-mix(in srgb, var(--apple-secondary) 55%, var(--apple-background)); }
+
+    .sd-num {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--apple-foreground);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sd-label {
+      margin: 4px 0 0;
+      font-size: 11.5px;
+      color: var(--apple-muted-foreground);
+    }
+
+    @media (max-width: 720px) {
+      .sd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* ===== 信息带（原 hero 区；2026-11-25 去大时钟与大视频盒） =====
+       2026-11-26：左列信息（问候/日期/一言），右列迷你统计卡 */
     .hero-section {
-      min-height: auto;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      padding: 72px 0 60px; /* 顶部留白须容得下悬浮胶囊（fixed 不占流，胶囊底 ~55px） */
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 12px 22px;
+      align-items: start;
+      padding: 26px 0 44px;
       opacity: 0;
       transform: translateY(20px);
       animation: fadeInUp 600ms var(--ease-out) 100ms forwards;
+    }
+
+    .hero-main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* 日期 / 今日印记 / 天气 横排一行（原来纵向堆叠，去时钟后收成信息带） */
+    .hero-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 14px;
     }
 
     @keyframes fadeInUp {
@@ -2535,29 +2771,10 @@
       }
     }
 
-    /* ===== 科幻终端时钟（黑白） ===== */
-    .clock-hud {
-      position: relative;
-      display: inline-block;
-      padding: 22px 34px 20px;
-      margin-left: -8px;
-      overflow: hidden;
-    }
-
-    /* Hero 左右布局：时钟在左，视频轮播卡片在右 */
-    .hero-row {
-      display: flex;
-      align-items: stretch;
-      gap: 28px;
-    }
-
-    .hero-row .clock-hud {
-      flex: 1 1 auto;
-    }
-
+    /* ===== 页面视频（2026-11-25 从首页移到 /blog/ 预览页）：
+       原 320px 并排盒退役，改为通栏 16:9 大卡；.ff-video-off 开关规则仍按 .video-box 生效 ===== */
     .video-box {
-      flex: 0 0 320px;
-      min-height: 200px;
+      position: relative;
       border: 1px solid var(--apple-border);
       border-radius: var(--radius);
       overflow: hidden;
@@ -2565,119 +2782,16 @@
       box-shadow: var(--shadow-sm);
     }
 
+    .video-box--wide {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+    }
+
     .video-box video {
       display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
-    }
-
-    /* 窄屏：视频换到时钟下方占满宽度 */
-    @media (max-width: 900px) {
-      .hero-row {
-        flex-direction: column;
-        gap: 20px;
-      }
-
-      .video-box {
-        flex: none;
-        width: 100%;
-        aspect-ratio: 16 / 9;
-        min-height: 0;
-      }
-    }
-
-    .hud-corner {
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      border: 1px solid color-mix(in srgb, var(--apple-foreground) 55%, transparent);
-      pointer-events: none;
-    }
-
-    .hud-corner.tl { top: 0; left: 0; border-right: none; border-bottom: none; }
-    .hud-corner.tr { top: 0; right: 0; border-left: none; border-bottom: none; }
-    .hud-corner.bl { bottom: 0; left: 0; border-right: none; border-top: none; }
-    .hud-corner.br { bottom: 0; right: 0; border-left: none; border-top: none; }
-
-    .hud-label {
-      font-family: var(--font-mono);
-      font-size: 10px;
-      letter-spacing: 0.35em;
-      text-transform: uppercase;
-      color: var(--apple-muted-foreground);
-      margin-bottom: 8px;
-    }
-
-    .clock-display {
-      position: relative;
-      display: flex;
-      align-items: baseline;
-      font-family: var(--font-mono);
-      color: var(--apple-foreground);
-      text-shadow:
-        0 0 16px color-mix(in srgb, currentColor 30%, transparent),
-        0 0 56px color-mix(in srgb, currentColor 14%, transparent);
-      transition: color 300ms var(--ease-out);
-    }
-
-    .clock-seg,
-    .clock-colon {
-      font-size: clamp(3rem, 9vw, 6rem);
-      font-weight: 600;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.02em;
-    }
-
-    .clock-colon {
-      padding: 0 0.1em;
-      font-weight: 400;
-      animation: colonBreath 2s ease-in-out infinite;
-    }
-
-    @keyframes colonBreath {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.2; }
-    }
-
-    /* 秒位跳动脉冲 */
-    .clock-seg.tick {
-      animation: segTick 420ms var(--ease-out);
-    }
-
-    @keyframes segTick {
-      0% { transform: translateY(-0.1em); opacity: 0.35; filter: blur(3px); }
-      100% { transform: translateY(0); opacity: 1; filter: blur(0); }
-    }
-
-    /* 毫秒滚数 */
-    .clock-ms {
-      font-size: clamp(1rem, 2.4vw, 1.5rem);
-      font-weight: 400;
-      color: var(--apple-muted-foreground);
-      margin-left: 10px;
-      font-variant-numeric: tabular-nums;
-      min-width: 3.4em;
-    }
-
-    /* 扫描线：周期性从上到下扫过时钟区域 */
-    .scanline {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--apple-foreground) 30%, transparent), transparent);
-      animation: scan 5s linear infinite;
-      pointer-events: none;
-    }
-
-    @keyframes scan {
-      0% { top: 0; opacity: 0; }
-      10% { opacity: 1; }
-      90% { opacity: 1; }
-      100% { top: 100%; opacity: 0; }
     }
 
     .clock-date {
@@ -2751,6 +2865,80 @@
     }
 
     /* ===== 歌词横条（hero 末尾，播放时同步显示当前句，打字机逐字打出） ===== */
+    /* ===== 迷你播放器歌词（2026-11-26 从首页 hero 移入播放器）=====
+       形态：歌词绝对定位铺满 #miniTitle、盖在歌名文字上（歌名由 .is-lyric 转透明），
+       视觉上就是「播放时歌名换成歌词」；无歌词/未播放收回，歌名还原。
+       原深色横条（.lyric-bar 基础样式）在这里全部覆盖掉 */
+    /* 迷你条标题外壳：歌名与歌词同格叠放（grid 同一单元格）——
+       两者共用完全相同的盒、字号、行高与左右内缩，所以上下留白必然一致 */
+    .mini-title-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: center;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .mini-title-wrap .mini-title,
+    .mini-title-wrap .lyric-bar.mini-lyric {
+      grid-area: 1 / 1;
+    }
+
+    .mini-title-wrap .mini-title {
+      display: block;
+      min-width: 0;
+      padding: 0 6px;
+    }
+
+    .lyric-bar.mini-lyric {
+      /* 与歌名同格（grid-area 在外壳段设置），同一个盒：上下留白、字号、行距全部一致 */
+      display: block;
+      min-width: 0;
+      margin: 0;
+      padding: 0 6px;
+      background: none;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      font-size: inherit;
+      line-height: inherit;
+      font-weight: 500;
+      color: var(--apple-muted-foreground);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 160ms var(--ease-out), visibility 0s linear 160ms;
+    }
+
+    .lyric-bar.mini-lyric.show {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 160ms var(--ease-out);
+    }
+
+    .lyric-bar.mini-lyric .lyric-line {
+      display: block;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      /* 关键：原歌词行是 17px/1.5（撑出 26px），歌名是 13px/1.6（21px）——
+         不覆盖就会比歌名高 5px，上下留白就一定对不上 */
+      font-size: inherit;
+      font-weight: inherit;
+      line-height: inherit;
+      letter-spacing: inherit;
+      text-align: left;
+    }
+
+    .lyric-bar.mini-lyric .lyric-cursor { display: none; }
+
+    /* 歌词在唱时歌名文字让位（保留元素宽度，不重排） */
+    #miniTitle.is-lyric { color: transparent; }
+
     .lyric-bar {
       display: flex;
       align-items: center;
@@ -3706,10 +3894,6 @@
 
       .page-main {
         max-width: var(--main-w);
-      }
-
-      .hero-section {
-        padding-top: 80px;
       }
 
       .content-section {
@@ -6110,28 +6294,6 @@
       .content-section {
         padding: 80px 0;
       }
-
-      /* 这段主容器收窄到 860px，视频盒却仍固定 320px 占右侧、时钟字号仍是 9vw（最大 96px）——
-         时钟容器(overflow:hidden)必溢出，秒数/毫秒正好被视频盒方向的裁剪切掉（900~1199px 全段复现，
-         1040px 以上秒位整位消失）。该段内视频盒收窄、时钟整体降一档；≥1200px 主容器加宽后恢复原字号 */
-      .video-box {
-        flex-basis: 260px;
-        min-height: 170px;
-      }
-
-      .clock-hud {
-        padding: 22px 24px 20px;
-      }
-
-      .clock-seg,
-      .clock-colon {
-        font-size: clamp(3rem, 7.5vw, 68px);
-      }
-
-      .clock-ms {
-        font-size: clamp(1rem, 2vw, 1.25rem);
-        min-width: 3em;
-      }
     }
 
     /* 平板纵向 (768-899px) */
@@ -6139,10 +6301,6 @@
       .page-main {
         max-width: 720px;
         padding: 0 5vw;
-      }
-
-      .hero-section {
-        padding: 68px 0 48px;
       }
 
       .content-section {
@@ -6165,12 +6323,6 @@
 
       .page-main {
         padding: 0 4vw;
-      }
-
-      /* 顶栏（汉堡模式）高约 51px：顶部留白必须盖过它——原 40px 时问候语被顶栏盖住上半截
-         （2026-09-08 用户手机实测，480-767 宽正好命中；相邻断点均为 64/68px） */
-      .hero-section {
-        padding: 68px 0 44px;
       }
 
       .clock-date {
@@ -6225,10 +6377,6 @@
         padding: 0 5vw;
       }
 
-      .hero-section {
-        padding: 64px 0 40px;
-      }
-
       .clock-date {
         font-size: 0.85rem;
       }
@@ -6281,20 +6429,14 @@
 
     /* 横屏手机优化 */
     @media (max-height: 500px) and (orientation: landscape) {
-      .hero-section {
-        padding: 64px 0 36px;
-      }
+      /* 横屏矮视口：banner 收矮，信息带不至于被挤到屏外 */
+      .home-banner { height: 40vh; min-height: 200px; }
     }
 
     /* ===== Reduced Motion ===== */
     @media (prefers-reduced-motion: reduce) {
       html {
         scroll-behavior: auto;
-      }
-      .clock-colon,
-      .scanline,
-      .clock-seg.tick {
-        animation: none;
       }
       .hero-section,
       .content-section {
@@ -8687,68 +8829,6 @@
       background: color-mix(in srgb, var(--primary) 12%, transparent);
     }
 
-    /* ===== 首页 Hero 视差光斑（2026-09-09）=====
-       两枚柔光斑（时钟后 --glow-a 一层、视频盒旁 --glow-b 一层；2026-10-07 起随主题色联动，
-       默认陶土观感不变）：
-       绝对定位 + 模糊渐变圆 + 低透明度，z 压在全部内容之下，深浅主题都当"色斑"不抢戏。
-       指针跟随在 common.js 首页模块（heroGlowFx）。坑 22/28 铁律：transform 只加在光斑自身
-       （普通绝对定位、无 fixed 后代，安全），绝不给 .hero-section/.page-main 加 transform/animation——
-       hero 的 fadeInUp（fill:forwards）本就让容器持续构成包含块/层叠上下文，别再叠加放大布局雷。 */
-    .hero-section {
-      position: relative;      /* 光斑定位上下文；不加 z-index，容器层叠维持现状（坑 28） */
-      isolation: isolate;      /* 显式收敛层叠上下文，光斑 z:-1 不会漏到 hero 之外，不依赖入场动画是否在"filling"态 */
-    }
-
-    .hero-glow {
-      position: absolute;
-      z-index: -1;             /* 内容之下：hero 自成层叠上下文，-1 只压到 hero 内容底、不会钻到页面背景后 */
-      pointer-events: none;
-      border-radius: 50%;
-      filter: blur(60px);
-      opacity: 0.16;
-      transform: translate3d(0, 0, 0); /* 静态归零；跟随逻辑只改这一个属性，走合成层不触发重排 */
-      will-change: transform;
-    }
-
-    /* 时钟后方一层：色深一点、跟随幅度小（JS 里 0.5%），近乎凝住 */
-    .hero-glow--clock {
-      width: 420px;
-      height: 420px;
-      left: -8%;
-      top: -12%;
-      background: radial-gradient(circle, color-mix(in srgb, var(--glow-a) 55%, transparent), transparent 70%);
-    }
-
-    /* 视频盒附近一层：色浅一点、跟随幅度大（JS 里 2%），视差主层 */
-    .hero-glow--video {
-      width: 360px;
-      height: 360px;
-      right: -6%;
-      top: 10%;
-      background: radial-gradient(circle, color-mix(in srgb, var(--glow-b) 60%, transparent), transparent 70%);
-    }
-
-    /* 暗色主题：透明度再压一档，避免暗底上泛灰发脏 */
-    .dark .hero-glow {
-      opacity: 0.12;
-    }
-
-    @media (max-width: 900px) {
-      .hero-glow {
-        filter: blur(48px);
-      }
-
-      .hero-glow--clock {
-        width: 300px;
-        height: 300px;
-      }
-
-      .hero-glow--video {
-        width: 260px;
-        height: 260px;
-      }
-    }
-
     /* =========================
        首页内容区（2026-09-11）：hero 下方「门面」层——最新随笔 / 快捷入口 / 站点数据行。
        只存在于首页 main（不碰外壳，坑 23 免同步）；.apple-card 自动进滚动模糊揭示清单（site.css「滚动模糊揭示」段）。
@@ -8951,19 +9031,183 @@
       transform: none;
     }
 
-    /* ----- 站点数据行 ----- */
-    .home-stats {
-      margin: 14px 4px 0;
-      text-align: center;
-      font-size: 12px;
+    /* ----- 站点统计卡（2026-11-26）-----
+       竖条标题 + 图标行 + 右对齐数值：桌面两列各三行，≤640px 单列六行 */
+    /* ===== 右列侧栏：个人资料卡 + 统计卡（2026-11-26）===== */
+    .hero-side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .home-profile-card { overflow: hidden; }
+
+    /* 头像区：默认静态图，角色主题自动换成角色立绘（CSS 变量切换，零 JS）；
+       有站长头像时由 JS 覆盖 background-image */
+    .profile-card-img {
+      aspect-ratio: 1 / 1;
+      background-color: var(--apple-secondary);
+      background-image: url('/images/3.webp');
+      background-size: cover;
+      background-position: top center;
+    }
+
+    html[data-accent='denia'] .profile-card-img {
+      background-image: url('/assets/dania-chibi/denia-full.webp');
+    }
+
+    html[data-accent='aemeath'] .profile-card-img {
+      background-image: url('/assets/aemeath-chibi/aemeath-full.webp');
+    }
+
+    .pc-name {
+      margin: 2px 0 0;
+      font-size: 17px;
+      font-weight: 700;
       letter-spacing: 0.02em;
+      text-align: center;
+    }
+
+    .pc-tick {
+      display: block;
+      width: 22px;
+      height: 3px;
+      margin: 8px auto 10px;
+      border-radius: 2px;
+      background: var(--primary);
+    }
+
+    .pc-bio {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.6;
       color: var(--apple-muted-foreground);
+      text-align: center;
+    }
+
+    .pc-links {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .pc-links a {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--primary) 10%, var(--apple-secondary));
+      color: var(--primary);
+      text-decoration: none;
+      transition: background-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .pc-links a:hover {
+      background: color-mix(in srgb, var(--primary) 18%, var(--apple-secondary));
+      transform: translateY(-1px);
+    }
+
+    .pc-links a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    /* 后台未填的链接不占位（不能用 [hidden]：.pc-links a 的 display 会压过它） */
+    .pc-links a.pc-link-opt { display: none; }
+    .pc-links a.pc-link-opt.show { display: inline-flex; }
+
+    /* 迷你统计卡（2026-11-26）：hero 右侧一列小卡 */
+    .home-stats-card {
+      margin-top: 0;
+    }
+
+    .home-stats-card .card-padding {
+      padding: 12px 14px 9px;
+    }
+
+    .stat-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0 0 2px;
+      font-size: 13.5px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+
+    .stat-title i {
+      flex: none;
+      width: 3px;
+      height: 13px;
+      border-radius: 2px;
+      background: var(--primary);
+    }
+
+    .stat-list {
+      list-style: none;
+      margin: 4px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 单列竖排、无分隔线（参考站是纯行距排列，线会让它像表格） */
+    .stat-list li {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6.5px 2px;
+      font-size: 12.5px;
+    }
+
+    .stat-ico {
+      flex: none;
+      display: inline-flex;
+      color: var(--primary);
+    }
+
+    .stat-name {
+      flex: 1;
+      min-width: 0;
+      color: var(--apple-muted-foreground);
+    }
+
+    .stat-val {
+      flex: none;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+
+    .stat-val b {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--apple-foreground);
       font-variant-numeric: tabular-nums;
     }
 
-    .home-stats b {
-      font-weight: 600;
-      color: var(--primary);
+    .stat-val small {
+      font-size: 10.5px;
+      color: var(--apple-muted-foreground);
+    }
+
+    .home-stats-card.hs-hide { display: none !important; }
+
+    .stat-ico svg { width: 14px; height: 14px; }
+
+    /* ≤900px：hero 收成单列；右侧栏横排（个人卡定宽 + 统计卡占余下） */
+    @media (max-width: 900px) {
+      .hero-section { grid-template-columns: minmax(0, 1fr); }
+      .hero-side { flex-direction: row; align-items: flex-start; gap: 12px; }
+      .home-profile-card { flex: 0 0 220px; }
+      .home-stats-card { flex: 1 1 auto; }
+    }
+
+    /* ≤560px：再收成一列堆叠 */
+    @media (max-width: 560px) {
+      .hero-side { flex-direction: column; }
+      .home-profile-card { flex: none; max-width: 340px; }
     }
 
     /* 随笔卡整体收起（数据两路都拿不到时不收卡，只给提示行；这里仅备用满宽规则） */

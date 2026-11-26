@@ -2130,7 +2130,7 @@
     $('storageBar').firstElementChild.style.width = Math.min(100, pct).toFixed(2) + '%';
   }
 
-  // ---------- 首页视频播放模式（视频页顶部设置：顺序/单视频/随机，影响前台首页视频轮播） ----------
+  // ---------- 预览页视频播放模式（视频页顶部设置：顺序/单视频/随机，影响 /blog/ 预览页视频轮播） ----------
   var videoMode = { mode: 'seq', url: '' };
   function videoItemUrl(it) { return '/media/' + (it.r2_key || it.id || ''); }
   function applyVideoModeUI() {
@@ -2163,7 +2163,7 @@
       if (d && d.ok) {
         videoMode = { mode: d.mode, url: d.url || '' };
         applyVideoModeUI();
-        toast('首页视频播放已更新', 'ok');
+        toast('预览页视频播放已更新', 'ok');
       } else toast((d && d.error) || '保存失败', 'err');
     }).catch(function () { toast('保存失败', 'err'); });
   }
@@ -2931,6 +2931,15 @@
         renderFlagRows();
         playerCfg = d.player || playerCfg;
         if (playerSeg) playerSeg.setValue(playerCfg.mode);
+        var pf = d.profile || {};
+        $('pcName').value = pf.name || '';
+        $('pcBio').value = pf.bio || '';
+        $('pcBili').value = pf.bili || '';
+        $('pcLinkLabel').value = pf.linkLabel || '';
+        $('pcLinkUrl').value = pf.linkUrl || '';
+        $('pcState').textContent = (pf.name || pf.bio || pf.bili || pf.linkUrl) ? '已设置' : '未设置（前台走默认）';
+        $('announceInput').value = d.announce || '';
+        $('announceState').textContent = d.announce ? '已上线（访客下次进首页可见）' : '未设置';
       } else if (d._status === 401) {
         show('login');
       }
@@ -2994,6 +3003,40 @@
     if (inputs.length) inputs[inputs.length - 1].focus();
   });
 
+  $('pcSaveBtn').addEventListener('click', function () {
+    api('/api/admin/appearance', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: {
+        name: $('pcName').value,
+        bio: $('pcBio').value,
+        bili: $('pcBili').value,
+        linkLabel: $('pcLinkLabel').value,
+        linkUrl: $('pcLinkUrl').value
+      } })
+    }).then(function (d) {
+      if (d.ok) {
+        $('pcState').textContent = (d.profile.name || d.profile.bio || d.profile.bili || d.profile.linkUrl) ? '已设置' : '未设置（前台走默认）';
+        toast('资料卡已保存，前台约 1 分钟内生效', 'ok');
+      } else toast(d.error || '保存失败', 'err');
+    }).catch(function () { toast('网络错误', 'err'); });
+  });
+
+  $('announceSaveBtn').addEventListener('click', function () {
+    var text = String($('announceInput').value || '').trim().slice(0, 200);
+    api('/api/admin/appearance', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ announce: text })
+    }).then(function (d) {
+      if (d.ok) {
+        $('announceInput').value = d.announce || '';
+        $('announceState').textContent = d.announce ? '已上线（访客下次进首页可见）' : '未设置';
+        toast(d.announce ? '公告已发布' : '已关闭公告', 'ok');
+      } else toast(d.error || '保存失败', 'err');
+    }).catch(function () { toast('网络错误', 'err'); });
+  });
+
   $('quoteSaveBtn').addEventListener('click', function () {
     api('/api/admin/appearance', {
       method: 'PUT',
@@ -3015,7 +3058,7 @@
     { key: 'album', label: '相册界面' },
     { key: 'weather', label: '天气胶囊' },
     { key: 'lyric', label: '歌词横条' },
-    { key: 'video', label: '首页视频' },
+    { key: 'video', label: '预览页视频' },
     { key: 'intro', label: '开场动画' }
   ];
   var flagState = {};
@@ -5778,7 +5821,7 @@
       $('mediaPhDesc').textContent = MEDIA_DESCS[type] || '';
       renderList();
     }
-    // 首页视频播放模式栏：仅视频页显示，进入时加载设置
+    // 预览页视频播放模式栏：仅视频页显示，进入时加载设置
     var vbar = $('videoModeBar');
     if (vbar) vbar.hidden = type !== 'video';
     var qcb = $('qqCoverBtn');

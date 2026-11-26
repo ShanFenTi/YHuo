@@ -49,6 +49,30 @@ export async function onRequestGet({ env }) {
       }
     } catch {}
     // 底部播放器样式：mini=迷你播放条（默认）/ blog=悬浮播放器（两种款式共用站内曲库）
+    // 首页个人资料卡（2026-11-26）：超管用户名 + 站长形象（site_settings.admin_avatar，
+    // 超管在「我的」页换头像时同步）→ 前台公开只读，不含任何凭据
+    let siteAdmin = { name: 'YHuo', avatar: null };
+    try {
+      const sup = await env.DB.prepare("SELECT username, avatar_key FROM admin_users WHERE role = 'super' ORDER BY id LIMIT 1").first();
+      const av = map.admin_avatar || (sup && sup.avatar_key) || null;
+      siteAdmin = { name: (sup && sup.username) || 'YHuo', avatar: av ? '/media/' + av : null };
+    } catch {}
+
+    // 个人资料卡（2026-11-26）：昵称/签名/额外链接都可后台填（profile_config），空值走默认
+    let profile = { name: '', bio: '', bili: '', linkLabel: '', linkUrl: '' };
+    try {
+      const pc = JSON.parse(map.profile_config || 'null');
+      if (pc && typeof pc === 'object' && !Array.isArray(pc)) {
+        profile = {
+          name: String(pc.name || '').slice(0, 20),
+          bio: String(pc.bio || '').slice(0, 60),
+          bili: String(pc.bili || '').slice(0, 300),
+          linkLabel: String(pc.linkLabel || '').slice(0, 12),
+          linkUrl: String(pc.linkUrl || '').slice(0, 300),
+        };
+      }
+    } catch {}
+
     let playerMode = 'mini';
     try {
       const pc = JSON.parse(map.player_config || 'null');
@@ -67,9 +91,12 @@ export async function onRequestGet({ env }) {
       videoMode,
       playerMode,
       flags,
+      announce: map.announce || '', // 站点公告（后台「外观」页发布，首页 banner 下方一条可关闭窄条）
+      siteAdmin, // 首页个人资料卡用：超管用户名 + 站长头像（公开只读，不含任何凭据）
+      profile,   // 个人资料卡文案与额外链接（后台「外观 → 个人资料卡」可改）
     }, 200, { 'Cache-Control': 'public, max-age=60' });
   } catch {
     const flags = { docs: true, album: true, weather: true, lyric: true, video: true, intro: true };
-    return json({ ok: true, accent: null, background: null, quotes: [], quote: null, blur: null, emailEnabled: false, emailRegister: false, emailRegisterRequired: true, playerMode: 'mini', flags }, 200, { 'Cache-Control': 'no-store' });
+    return json({ ok: true, accent: null, background: null, quotes: [], quote: null, blur: null, emailEnabled: false, emailRegister: false, emailRegisterRequired: true, playerMode: 'mini', flags, announce: '' }, 200, { 'Cache-Control': 'no-store' });
   }
 }

@@ -271,6 +271,19 @@
     <header class="album-bar">
       <p class="album-title">预览 · DEMO</p>
     </header>
+    <!-- 站点视频轮播（2026-11-25 从首页移来）：video 文件夹/后台曲库依次循环播放，
+         静音自动播放、控件可取消静音；播放模式（顺序/单条/随机）与角色主题过滤沿用原首页链路，
+         逻辑在 common.js「页面视频」段，PAGE_MODULES.blog 进出页 init/destroy -->
+    <div class="tool-block preview-video-block">
+      <div class="apple-card preview-video-card">
+        <div class="card-padding">
+          <p class="card-eyebrow">站点视频 · VIDEO</p>
+          <div class="video-box video-box--wide">
+            <video id="previewVideo" muted playsinline controls preload="metadata"></video>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="tool-block">
       <div class="apple-card">
         <div class="card-padding">

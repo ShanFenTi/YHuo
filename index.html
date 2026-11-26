@@ -330,44 +330,131 @@
       </button>
     </section>
 
-      <!-- Hero / 时钟区域 -->
-      <section class="hero-section" aria-label="本地时间">
-        <!-- 视差光斑：纯装饰，默认态全在 CSS（site.css 末段）；指针跟随在 common.js 首页模块——
-             transform 只加在光斑自身（普通绝对定位、无 fixed 后代），绝不加到 hero 容器/main（坑 22/28） -->
-        <i class="hero-glow hero-glow--clock" aria-hidden="true"></i>
-        <i class="hero-glow hero-glow--video" aria-hidden="true"></i>
+      <!-- 首页视觉区（2026-11-25 A 版）：全宽图片轮播接替原大时钟与大视频盒。
+           图池按主题切换（denia/aemeath 用角色素材横图、普通主题用 images/ 静态图），
+           4 层交叉淡入 + Ken Burns；层节点由 common.js 注入（.hb-stage 留主题色底避免白闪），
+           标记只在首页 main、不进外壳（坑 23 免同步）；门屏态由既有 gate-pending 规则自动隐藏 -->
+      <section class="home-banner" id="homeBanner" role="button" tabindex="0" aria-label="站点图片轮播，点击或按回车切换下一张">
+        <div class="hb-stage" id="hbStage"></div>
+        <div class="hb-shade" aria-hidden="true"></div>
+        <!-- 底部波浪（2026-11-26，参考 Mizuki 首页）：4 层 SVG 视差，填充页面底色，
+             把「全宽大图」与下方内容区做成形状过渡（线性渐变只是雾，这里是边界）。
+             自定义背景时隐藏（波浪填的是纸底色，压在背景图上会突兀）；复古四主题隐藏（直角硬朗语言） -->
+        <div class="hb-wave" aria-hidden="true">
+          <svg viewBox="0 20 150 32" preserveAspectRatio="none">
+            <defs>
+              <path id="hbWavePath" d="M-160 44c30 0 58-18 88-18s58 18 88 18 58-18 88-18 58 18 88 18 58-18 88-18 58 18 88 18 58-18 88-18 58 18 88 18v48h-528z"/>
+            </defs>
+            <g class="hb-wave-g">
+              <use href="#hbWavePath" x="48" y="0" class="hb-w1"></use>
+              <use href="#hbWavePath" x="48" y="3" class="hb-w2"></use>
+              <use href="#hbWavePath" x="48" y="5" class="hb-w3"></use>
+              <use href="#hbWavePath" x="48" y="7" class="hb-w4"></use>
+            </g>
+          </svg>
+        </div>
+        <div class="hb-text">
+          <p class="hb-brand">YHuo</p>
+          <p class="hb-tagline" id="hbTagline">记录时间、照片与琐碎的日常</p>
+        </div>
+      </section>
+
+      <!-- 站点公告条（2026-11-26）：后台「外观 → 站点公告」发布一条即显示；关闭状态按公告文本记
+           localStorage（换新公告会重新出现）；公告为空/接口失败时保持隐藏不占位 -->
+      <div class="home-announce" id="homeAnnounce">
+        <span class="ha-ico" aria-hidden="true">📢</span>
+        <p class="ha-text" id="homeAnnounceText"></p>
+        <button class="ha-close" id="homeAnnounceClose" type="button" aria-label="关闭公告">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 信息带（原 hero 区，2026-11-25 去大时钟与视频；视频已移至 /blog/ 预览页）：
+           日期 / 今日印记 / 天气胶囊 / 每日一言 / 歌词横条。
+           今日印记（2026-09-17，创意集 1.2/1.3）：节气红章 + 流星雨极大预告，common.js 按当日历法填充，
+           平日整块保持 hidden；元素只在首页 main 里，不进外壳（坑 23 免同步） -->
+      <section class="hero-section" aria-label="站点信息">
+        <div class="hero-main">
         <p class="hero-greeting" id="heroGreeting">你好</p>
-        <div class="hero-row">
-          <div class="clock-hud">
-            <i class="hud-corner tl" aria-hidden="true"></i><i class="hud-corner tr" aria-hidden="true"></i><i class="hud-corner bl" aria-hidden="true"></i><i class="hud-corner br" aria-hidden="true"></i>
-            <p class="hud-label">SYS.TIME // LOCAL</p>
-            <div class="clock-display">
-              <span class="clock-seg" id="clockH">00</span><i class="clock-colon">:</i><span class="clock-seg" id="clockM">00</span><i class="clock-colon">:</i><span class="clock-seg" id="clockS">00</span><span class="clock-ms" id="clockMs">.000</span>
+        <div class="hero-meta">
+          <p class="clock-date" id="clockDate">--</p>
+          <div class="hero-marks" id="heroMarks" hidden></div>
+          <!-- 天气胶囊：Open-Meteo 免费接口，点击换城市；加载失败静默隐藏 -->
+          <button class="weather-chip" id="weatherChip" type="button" title="点击更换城市">
+            <span class="weather-icon" id="weatherIcon" aria-hidden="true">☀️</span>
+            <span class="weather-text" id="weatherText">--</span>
+          </button>
+        </div>
+        <p class="hero-quote" id="heroQuote"><span id="heroQuoteText"></span><i class="hq-cursor" aria-hidden="true"></i></p>
+        </div>
+        <!-- 右列侧栏（2026-11-26）：个人资料卡 + 站点统计卡 -->
+        <aside class="hero-side">
+        <!-- 个人资料卡（形态参考 Mizuki 首页 profile 卡）：头像 / 昵称 / 签名 / 社交链接。
+             头像纯 CSS 按主题切换（角色主题用角色立绘上部裁切，普通主题用静态图），零 JS -->
+        <div class="apple-card home-profile-card">
+          <div class="profile-card-img" aria-hidden="true"></div>
+          <div class="card-padding">
+            <p class="pc-name">YHuo</p>
+            <i class="pc-tick" aria-hidden="true"></i>
+            <p class="pc-bio">记录时间、照片与琐碎的日常</p>
+            <div class="pc-links">
+              <a href="https://github.com/ShanFenTi/YHuo" target="_blank" rel="noopener" aria-label="GitHub 仓库" title="GitHub">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+              </a>
+              <!-- 其余链接先在后台「外观 → 个人资料卡」填，填了才显示（data-pc 由 common.js 填充） -->
+              <a class="pc-link-opt" data-pc="bili" target="_blank" rel="noopener" aria-label="哔哩哔哩" title="哔哩哔哩">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="m7 2 3 3M17 2l-3 3"/><path d="M9 12v2M15 12v2"/></svg>
+              </a>
+              <a class="pc-link-opt" data-pc="link" target="_blank" rel="noopener" aria-label="链接" title="链接">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
+              </a>
             </div>
-            <span class="scanline" aria-hidden="true"></span>
-          </div>
-          <!-- 视频轮播卡片：video 文件夹里的视频依次循环播放 -->
-          <div class="video-box">
-            <video id="homeVideo" muted playsinline controls preload="metadata"></video>
           </div>
         </div>
-        <p class="clock-date" id="clockDate">--</p>
-        <!-- 今日印记（2026-09-17，创意集 1.2/1.3）：节气红章 + 流星雨极大预告，common.js 按当日历法填充；
-             平日整块保持 hidden（hidden 属性控制显隐）；元素只在首页 main 里，不进外壳（坑 23 免同步） -->
-        <div class="hero-marks" id="heroMarks" hidden></div>
-        <!-- 天气胶囊：Open-Meteo 免费接口，点击换城市；加载失败静默隐藏 -->
-        <button class="weather-chip" id="weatherChip" type="button" title="点击更换城市">
-          <span class="weather-icon" id="weatherIcon" aria-hidden="true">☀️</span>
-          <span class="weather-text" id="weatherText">--</span>
-        </button>
-        <p class="hero-quote" id="heroQuote"><span id="heroQuoteText"></span><i class="hq-cursor" aria-hidden="true"></i></p>
+        <!-- 站点统计卡（2026-11-26，形态参考 Mizuki 的 Site Statistics）：竖条标题 + 图标行 + 右对齐数值；
+             数据 /api/summary（公开聚合计数，不含个体）；接口失败整卡隐藏；数字 600ms 上滚 -->
+        <div class="apple-card home-stats-card" id="homeStatsCard">
+          <div class="card-padding">
+            <p class="stat-title"><i aria-hidden="true"></i>站点统计</p>
+            <ul class="stat-list">
+              <li>
+                <span class="stat-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+                <span class="stat-name">随笔</span>
+                <span class="stat-val"><b data-hs="notes">–</b><small>篇</small></span>
+              </li>
+              <li>
+                <span class="stat-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                <span class="stat-name">留言</span>
+                <span class="stat-val"><b data-hs="messages">–</b><small>条</small></span>
+              </li>
+              <li>
+                <span class="stat-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+                <span class="stat-name">曲目</span>
+                <span class="stat-val"><b data-hs="tracks">–</b><small>首</small></span>
+              </li>
+              <li>
+                <span class="stat-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+                <span class="stat-name">注册用户</span>
+                <span class="stat-val"><b data-hs="users">–</b><small>人</small></span>
+              </li>
+              <li>
+                <span class="stat-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+                <span class="stat-name">建站天数</span>
+                <span class="stat-val"><b data-hs="days">–</b><small>天</small></span>
+              </li>
+              <li>
+                <span class="stat-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+                <span class="stat-name">累计访问</span>
+                <span class="stat-val"><b data-hs="totalVisits">–</b><small>次</small></span>
+              </li>
+            </ul>
+          </div>
+        </div>
+        </aside>
         <!-- 歌词横条：播放时显示同步歌词（后台曲库自带的 .lrc 或 music/ 同名 .lrc），打字机逐字打出当前句；
              无歌词降级显示歌名占位；从未播放时显示待机提示（一言在上方胶囊，不在此重复） -->
-        <div class="lyric-bar" id="lyricBar" role="status" aria-live="polite">
-          <span class="lyric-dots" id="lyricDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="lyric-line"><span id="lyricText"></span><i class="lyric-cursor" id="lyricCursor" aria-hidden="true"></i></span>
-          <span class="lyric-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-        </div>
+        <!-- 歌词条（左）+ 迷你统计卡（右，2026-11-26）：歌词自适应剩余宽度，小卡固定 260px；
+             ≤720px 改为上下堆叠、小卡满宽 -->
       </section>
 
       <!-- 首页内容区（2026-09-11）：hero 之下的「门面」层——最新随笔 / 快捷入口 / 站点数据行。
@@ -424,8 +511,9 @@
             </div>
           </div>
         </div>
-        <!-- 站点数据行：/api/summary 到达后填充显示，失败保持 hidden（与关于页数据卡「失败整卡隐藏」同口径） -->
-        <p class="home-stats" id="homeStats" hidden></p>
+
+
+
       </section>
   </main>
 

@@ -439,10 +439,6 @@ window.__siteCalendar = (function () {
       return document.getElementById(a.getAttribute('data-target'));
     }).filter(Boolean);
 
-    var clockHEl = document.getElementById('clockH');
-    var clockMEl = document.getElementById('clockM');
-    var clockSEl = document.getElementById('clockS');
-    var clockMsEl = document.getElementById('clockMs');
     var clockDateEl = document.getElementById('clockDate');
 
     var miniPlayer = document.getElementById('miniPlayer');
@@ -615,7 +611,7 @@ window.__siteCalendar = (function () {
       if (FLAGS_OFF.video) {
         var vb = document.querySelector('.video-box');
         if (vb) vb.style.display = 'none';
-        var hv = document.getElementById('homeVideo');
+        var hv = document.getElementById('previewVideo');
         if (hv) { try { hv.pause(); } catch (e) {} }
       }
       FF_APPLY_HOOKS.forEach(function (fn) { try { fn(); } catch (e) {} }); // 通知启动期模块按最新开关校正
@@ -653,7 +649,10 @@ window.__siteCalendar = (function () {
     }
 
     // =========================
-    // 实时时钟
+    // 首页信息带（2026-11-25 去大时钟）
+    // 原 5 次/秒的时钟 tick 与 50ms 毫秒滚数随大时钟一起退役，只保留「日期 + 时段问候 + 今日印记」。
+    // 30s 一跳足够跨零点与切时段；顺带告别坑 36 的高频写入（以前毫秒位必须走 nodeValue 才不饿死
+    // 揭示模块的 80ms 防抖 MutationObserver，现在首页没有高频 DOM 写入了）。
     // =========================
     var WEEK = ['日', '一', '二', '三', '四', '五', '六'];
     function pad2(n) {
@@ -668,22 +667,9 @@ window.__siteCalendar = (function () {
     }
     function updateClock() {
       var d = new Date();
-      // 日期翻转（跨零点 / pjax 回首页后的首次 tick）才重算今日印记——5 次/秒的 tick 不做多余判断
+      // 日期翻转（跨零点 / pjax 回首页后的首次 tick）才重算今日印记
       var dateKey = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
       if (dateKey !== lastDateKey) { lastDateKey = dateKey; applyHeroMarks(); }
-      var s = pad2(d.getSeconds());
-      if (clockHEl) clockHEl.textContent = pad2(d.getHours());
-      if (clockMEl) clockMEl.textContent = pad2(d.getMinutes());
-      if (clockSEl && s !== lastSecond) {
-        clockSEl.textContent = s;
-        if (lastSecond !== null) {
-          // 秒位跳动脉冲
-          clockSEl.classList.remove('tick');
-          void clockSEl.offsetWidth;
-          clockSEl.classList.add('tick');
-        }
-        lastSecond = s;
-      }
       if (clockDateEl) {
         clockDateEl.textContent = d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + '  周' + WEEK[d.getDay()];
       }
@@ -692,46 +678,21 @@ window.__siteCalendar = (function () {
       }
     }
     var heroGreeting = null;
-    var lastSecond = null;
     var lastDateKey = null; // 今日印记只在日期变化时重算（updateClock）
     var homeClockTimers = [];
-    var clockMsText = null; // 毫秒位常驻文本节点：滚数只改 nodeValue，不替换节点
     function stopHomeClock() {
       homeClockTimers.forEach(clearInterval);
       homeClockTimers = [];
-      clockMsText = null;
       // 复位日期键：#heroMarks 随 <main> 被 pjax 重建为初始 hidden，回首页靠 updateClock
       // 的「日期变化」分支重算——不复位的话同一天内回首页永不重算，印记永久消失
       lastDateKey = null;
     }
     function startHomeClock() {
       stopHomeClock();
-      clockHEl = document.getElementById('clockH');
-      clockMEl = document.getElementById('clockM');
-      clockSEl = document.getElementById('clockS');
-      clockMsEl = document.getElementById('clockMs');
       clockDateEl = document.getElementById('clockDate');
       heroGreeting = document.getElementById('heroGreeting');
-      // 毫秒位必须走 nodeValue（characterData 突变）：textContent 每 50ms 替换文本节点 = childList 突变，
-      // 会把「滚动模糊揭示」模块挂在 .page-main 上的 80ms 防抖重扫永远清零——换页回首页后内容区
-      // 卡片永不揭示、只能整页刷新的根因（2026-09-11）。该 observer 只监听 childList/subtree
-      if (clockMsEl) {
-        clockMsText = clockMsEl.firstChild;
-        if (!clockMsText || clockMsText.nodeType !== 3) {
-          clockMsText = document.createTextNode('.000');
-          clockMsEl.textContent = '';
-          clockMsEl.appendChild(clockMsText);
-        }
-      }
       updateClock();
-      homeClockTimers.push(setInterval(updateClock, 200));
-      // 毫秒滚数
-      if (clockMsText) {
-        homeClockTimers.push(setInterval(function () {
-          if (!clockMsText.parentNode) return; // 节点已随换页摘除（定时器由 destroy 负责清理，此处兜底）
-          clockMsText.nodeValue = '.' + ('00' + new Date().getMilliseconds()).slice(-3);
-        }, 50));
-      }
+      homeClockTimers.push(setInterval(updateClock, 30000));
     }
 
     // 今日印记（2026-09-17，创意集 1.2/1.3）：按当日历法把节气红章 / 流星雨极大预告填进 #heroMarks。
@@ -989,20 +950,17 @@ window.__siteCalendar = (function () {
     }
 
     // =========================
-    // 首页视频轮播：video 文件夹里的视频依次循环播放（静音自动播放，控件可取消静音）
+    // 页面视频轮播（2026-11-25 从首页移到 /blog/ 预览页）：
+    // video 文件夹 + 后台曲库依次循环播放（静音自动播放，控件可取消静音）。
+    // 元素只在预览页存在：PAGE_MODULES.blog 进出页 init/destroy——原首页版本没有 destroy，
+    // pjax 离开后视频会在后台继续出声。
     // =========================
-    var homeVideo = document.getElementById('homeVideo');
+    var pageVideo = null;
     var videoList = [];
     var videoIndex = 0;
-    // 首页视频播放模式（后台视频页可设置）：seq 顺序循环 / single 单视频循环 / random 随机
+    // 播放模式（后台视频页可设置）：seq 顺序循环 / single 单视频循环 / random 随机
     var videoMode = { mode: 'seq', url: '' };
-    fetch('/api/settings?t=' + Date.now(), { credentials: 'same-origin' }) // 时间戳穿透浏览器 60s 缓存：后台改完设置（播放器款式等）下次进页面立即生效，不等缓存过期
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (d && d.ok && d.videoMode) videoMode = d.videoMode;
-        if (videoList.length) applyVideoModeStart();
-      })
-      .catch(function () {});
+    var videoCtl = null; // AbortController：离页中止 settings / playlist 的 fetch
 
     function isVideoName(n) {
       return /\.(mp4|webm|mov|m4v|ogv)$/i.test(n);
@@ -1012,10 +970,10 @@ window.__siteCalendar = (function () {
       return item.url || '/video/' + encodeURIComponent(item.name);
     }
     function playVideoAt(i) {
-      if (!homeVideo || FLAGS_OFF.video || !videoList.length) return;
+      if (!pageVideo || !pageVideo.isConnected || FLAGS_OFF.video || !videoList.length) return;
       videoIndex = ((i % videoList.length) + videoList.length) % videoList.length;
-      homeVideo.src = videoSrcOf(videoList[videoIndex]);
-      var p = homeVideo.play();
+      pageVideo.src = videoSrcOf(videoList[videoIndex]);
+      var p = pageVideo.play();
       if (p && p.catch) p.catch(function () {});
     }
     // 列表就绪后按当前播放模式选初始视频
@@ -1046,7 +1004,7 @@ window.__siteCalendar = (function () {
     // 全量清单留底；主题切换时经 applyAccent 钩子重滤（不在首页/没数据时不动）
     var videoListAll = [];
     function syncVideoTheme(accent) {
-      if (!homeVideo || !homeVideo.isConnected || FLAGS_OFF.video || !videoListAll.length) return;
+      if (!pageVideo || !pageVideo.isConnected || FLAGS_OFF.video || !videoListAll.length) return;
       var next = themeFilterVideos(videoListAll, accent || document.documentElement.getAttribute('data-accent') || 'terracotta');
       var cur = videoList.length ? videoSrcOf(videoList[videoIndex]) : '';
       videoList = next;
@@ -1055,7 +1013,7 @@ window.__siteCalendar = (function () {
       }
       applyVideoModeStart(); // 当前视频被滤掉（如正播旧短片时切进 denia）：按播放模式重选
     }
-    window.__homeVideoSync = syncVideoTheme;
+    window.__videoThemeSync = syncVideoTheme;
     function playVideoList(list) {
       videoListAll = list;
       videoList = themeFilterVideos(list, document.documentElement.getAttribute('data-accent') || 'terracotta');
@@ -1121,26 +1079,51 @@ window.__siteCalendar = (function () {
             .catch(function () {});
         });
     }
-    function startHomeVideo() {
-      homeVideo = document.getElementById('homeVideo');
-      if (!homeVideo) return;
-      homeVideo.addEventListener('ended', function () {
-        // 单视频循环：还在独占当前视频就重播（currentTime 清零不重新加载）；否则按当前模式切下一个
-        if (videoMode.mode === 'single' && videoMode.url === videoSrcOf(videoList[videoIndex])) {
-          homeVideo.currentTime = 0;
-          var p1 = homeVideo.play();
-          if (p1 && p1.catch) p1.catch(function () {});
-          return;
-        }
-        if (videoMode.mode === 'random') {
-          var nxt = Math.floor(Math.random() * videoList.length);
-          if (videoList.length > 1 && nxt === videoIndex) nxt = (nxt + 1) % videoList.length;
-          playVideoAt(nxt);
-          return;
-        }
-        playVideoAt(videoIndex + 1); // 播完自动切下一个，到末尾回到第一个
-      });
+    function onVideoEnded() {
+      if (!pageVideo || !pageVideo.isConnected) return;
+      // 单视频循环：还在独占当前视频就重播（currentTime 清零不重新加载）；否则按当前模式切下一个
+      if (videoMode.mode === 'single' && videoMode.url === videoSrcOf(videoList[videoIndex])) {
+        pageVideo.currentTime = 0;
+        var p1 = pageVideo.play();
+        if (p1 && p1.catch) p1.catch(function () {});
+        return;
+      }
+      if (videoMode.mode === 'random') {
+        var nxt = Math.floor(Math.random() * videoList.length);
+        if (videoList.length > 1 && nxt === videoIndex) nxt = (nxt + 1) % videoList.length;
+        playVideoAt(nxt);
+        return;
+      }
+      playVideoAt(videoIndex + 1); // 播完自动切下一个，到末尾回到第一个
+    }
+
+    // 预览页进入：重查元素、取一次播放模式、合并清单后起播
+    function startPageVideo() {
+      pageVideo = document.getElementById('previewVideo');
+      if (!pageVideo) return;
+      if (videoCtl) { try { videoCtl.abort(); } catch (e) {} }
+      videoCtl = new AbortController();
+      var signal = videoCtl.signal;
+      fetch('/api/settings?t=' + Date.now(), { credentials: 'same-origin', signal }) // 时间戳穿透浏览器 60s 缓存
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.ok && d.videoMode) videoMode = d.videoMode;
+          if (videoList.length) applyVideoModeStart();
+        })
+        .catch(function () {});
+      pageVideo.addEventListener('ended', onVideoEnded);
       autoLoadVideoFolder();
+    }
+
+    // 预览页离开：停播 + 摘监听 + 中止清单请求（元素随 <main> 移除，但播放状态要主动收）
+    function stopPageVideo() {
+      if (pageVideo) {
+        pageVideo.removeEventListener('ended', onVideoEnded);
+        try { pageVideo.pause(); } catch (e) {}
+        try { pageVideo.removeAttribute('src'); pageVideo.load(); } catch (e) {}
+      }
+      pageVideo = null;
+      if (videoCtl) { try { videoCtl.abort(); } catch (e) {} videoCtl = null; }
     }
 
     // =========================
@@ -1217,7 +1200,17 @@ window.__siteCalendar = (function () {
       var playSvg = '<path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z"/><circle cx="12" cy="12" r="10"/>';
       if (miniPlayIcon) miniPlayIcon.innerHTML = playing ? pauseSvg : playSvg;
       if (miniPlayer) miniPlayer.classList.toggle('playing', playing);
-      if (lyricBar) lyricBar.classList.toggle('playing', playing); // 歌词条右侧律动条：播放原地跳动，暂停静止
+      if (lyricBar) {
+        lyricBar.classList.toggle('playing', playing);
+        // 2026-11-26：暂停时歌词让位、歌名回来；恢复播放由 musicLyricsTick 把当前句重新打出来
+        // （无歌词数据时保持歌名，tick 自己会 return）
+        if (!playing) {
+          lyricBar.classList.remove('show');
+          if (miniTitle) miniTitle.classList.remove('is-lyric');
+        } else {
+          musicLyricsTick();
+        }
+      }
     }
 
     var pendingPlay = false; // 曲库加载期间点击过播放：加载完成后自动开始
@@ -1306,8 +1299,30 @@ window.__siteCalendar = (function () {
     // music/ 曲库同名 .lrc，打字机逐字同步当前句。无歌词 → ♪ 歌名占位；从未播放 → 待机提示。
     // 防坑 2：Cloudflare 对不存在路径返回 200+首页，响应以 '<' 开头一律视为无歌词。
     // =========================
-    var lyricBar = document.getElementById('lyricBar');
-    var lyricText = document.getElementById('lyricText');
+    // 迷你播放器歌词（2026-11-26，从首页 hero 移入播放器）：外壳 markup 不动，JS 注入免八页同步（坑 23）。
+    // 形态 = 播放时歌词直接覆盖歌名位置（#miniTitle 内绝对定位铺满，歌名文字转透明），
+    // 无歌词/未播放时整行收回、歌名回来；不再另做浮层。
+    var lyricBar = null;
+    var lyricText = null;
+    (function mountMiniLyric() {
+      var title = document.getElementById('miniTitle');
+      if (!title) return;
+      // 必须包一层：切歌时代码会写 miniTitle.textContent = 歌名，而 textContent 赋值会清空所有子节点，
+      // 歌词直接挂进去会被一起删掉（页面加载后第一次切歌就消失）
+      var wrap = document.createElement('span');
+      wrap.className = 'mini-title-wrap';
+      title.parentNode.insertBefore(wrap, title);
+      wrap.appendChild(title);
+      var bar = document.createElement('div');
+      bar.id = 'lyricBar';
+      bar.className = 'lyric-bar mini-lyric';
+      bar.setAttribute('role', 'status');
+      bar.setAttribute('aria-live', 'polite');
+      bar.innerHTML = '<span class="lyric-line"><span id="lyricText"></span><i class="lyric-cursor" id="lyricCursor" aria-hidden="true"></i></span>';
+      wrap.appendChild(bar);
+      lyricBar = bar;
+      lyricText = bar.querySelector('#lyricText');
+    })();
     var lyricLines = null;     // [{t, text}] 按时间排序（有时间戳的 lrc）
     var lyricPlain = null;     // [text] 纯文本歌词降级（无时间戳，按时长均分）
     var lyricIdx = -1;         // 当前句下标
@@ -1318,6 +1333,16 @@ window.__siteCalendar = (function () {
     function lyricShowPlaceholder(text, waiting) {
       if (!lyricBar || !lyricBar.isConnected) return;
       if (FLAGS_OFF.lyric) { lyricBar.hidden = true; return; } // 功能开关：显式收起（首帧占位策略）
+      // 迷你歌词不显示「♪ 歌名 / 待机提示」占位（迷你条本身已有歌名与播放态）：无歌词就收回整行
+      if (lyricBar.classList.contains('mini-lyric')) {
+        clearInterval(lyricTypeTimer);
+        lyricTypeTimer = null;
+        lyricFull = '';
+        lyricIdx = -1;
+        lyricBar.classList.remove('show', 'placeholder', 'waiting', 'typing');
+        if (miniTitle) miniTitle.classList.remove('is-lyric'); // 歌名文字还原
+        return;
+      }
       clearInterval(lyricTypeTimer);
       lyricTypeTimer = null;
       lyricFull = '';
@@ -1413,6 +1438,7 @@ window.__siteCalendar = (function () {
       lyricFull = text;
       lyricBar.classList.remove('placeholder', 'waiting');
       lyricBar.classList.add('typing');
+      if (miniTitle) miniTitle.classList.add('is-lyric'); // 歌名文字转透明，让位给歌词
       var per = Math.max(15, Math.min(40, (lineDurMs || 4000) / Math.max(text.length, 1)));
       var shown = 0;
       lyricText.textContent = '';
@@ -1458,7 +1484,8 @@ window.__siteCalendar = (function () {
         nextT = (idx + 1) * per;
         text = lyricPlain[idx];
       }
-      if (idx === lyricIdx) return;
+      // 同一句但被暂停隐藏过（show 被摘）：也要重走一遍把歌词重新上屏
+      if (idx === lyricIdx && lyricBar.classList.contains('show')) return;
       lyricIdx = idx;
       if (!text) { // 句前间隙/纯间奏：待机点 + 空文案
         clearInterval(lyricTypeTimer);
@@ -2242,7 +2269,8 @@ window.__siteCalendar = (function () {
       });
       if (accentNameEl) accentNameEl.textContent = accentNames[name] || name;
       if (window.__chibiSync) window.__chibiSync(name); // 看板娘随主题进出（角色主题专属）
-      if (window.__homeVideoSync) window.__homeVideoSync(name); // 首页轮播随主题重滤（denia 下只播 denia-* 视频）
+      if (window.__homeBannerSync) window.__homeBannerSync(name); // 首页 banner 图池随主题换（角色主题用角色素材）
+      if (window.__videoThemeSync) window.__videoThemeSync(name); // 预览页视频轮播随主题重滤（denia 下只播 denia-* 视频）
       if (window.__albumThemeSync) window.__albumThemeSync(name); // 相册页随主题重滤（角色主题下只显该角色相册+默认相册）
     }
     var savedAccent = null;
@@ -6470,9 +6498,353 @@ window.__siteCalendar = (function () {
     var homeNotesListEl = null;
     var homeNotesEmptyEl = null;
 
+    // =========================
+    // 首页 banner 图片轮播（2026-11-25 A 版，参考 Mizuki 首页横幅；替代原大时钟的位置）
+    // 形态：4 层绝对铺满交叉淡入（新层叠旧层，opacity 0→1 / 1500ms）+ 每层 Ken Burns
+    // （transform scale 1.03→1.13 / 7500ms），停留 6s 切下一张。
+    // 图池按主题切换（denia/aemeath 角色素材横图、普通主题 images/ 静态图）；
+    // 只用 opacity/transform（合成器铁律）；开场封面期间推迟起跑、后台标签页暂停、减少动效不轮播。
+    // =========================
+    var HB_INTERVAL = 6000;
+    var HB_FADE = 1600; // CSS transition 1500ms + 100ms 余量：旧层等新层完全盖住再摘
+    // 普通主题（非 denia/aemeath）的 banner 图源，两条路任选（2026-11-26）：
+    // ① 直接设置：改下面 HB_POOLS.default 数组（写站内路径，2~4 张最佳）；
+    // ② 用相册：后台「图片」页新建相册，名字与 HB_ALBUM_BANNER 完全一致，把要轮播的图拖进去——
+    //    相册里 ≥2 张就整池用相册（取前 4 张，按后台列表顺序），不用改代码；
+    //    相册不存在/不足 2 张/接口失败 → 回落 ① 的静态列表。角色主题（denia/aemeath）不走相册，仍用各自池。
+    var HB_ALBUM_BANNER = '首页轮播';
+
+    var HB_POOLS = {
+      // 2026-11-26 换掉低码率图：aemeath 池去掉 41KB 的 sea-of-stars 与 49KB/MP 的 roadtrip（渐变天空上
+      // webp 块效应明显，满屏放大后像糊了一层），只留 ≥1800 宽、≥270KB 的三张；
+      // denia 池换成四张官方高分图（1920~2560 宽、382~721KB）；default 池把 2388 宽的 8.jpeg 提到首位。
+      denia: [
+        '/denia/official/denia-official-14-banner.webp',
+        '/denia/official/denia-official-11-ver-0514.webp',
+        '/denia/official/denia-official-09-ver-0427.webp',
+        '/denia/official/denia-official-06-convene-still.webp'
+      ],
+      aemeath: [
+        '/aemeath/official/aemeath-official-01-splash.webp',
+        '/aemeath/fanart/aemeath-fanart-12-little-miracle.webp',
+        '/aemeath/fanart/aemeath-fanart-04-spring-song.webp'
+      ],
+      // 普通主题兜底池（没配「首页轮播」相册时用）：直接改这里就等于直接设置
+      default: [
+        '/images/8.jpeg',
+        '/images/9.webp',
+        '/images/5.webp',
+        '/images/3.webp'
+      ]
+        };
+    var hbLayers = [];
+    var hbIndex = 0;
+    var hbZ = 0;
+    var hbTimer = null;
+    var hbWaitTimer = null;
+    var hbPoolKey = '';
+    var hbVisibleBound = false;
+
+    function hbPoolKeyOf(accent) { return HB_POOLS[accent] ? accent : 'default'; }
+
+    // 相册池：只在普通主题用；同会话只成功请求一次，失败下次再试
+    var hbAlbumPool = null;      // 相册取到的图 url 数组（null=没有/失败）
+    var hbAlbumLoading = false;
+    var hbAlbumTried = false;
+
+    function hbAlbumLoad(after) {
+      if (!HB_ALBUM_BANNER || hbAlbumTried) { after(hbAlbumPool); return; }
+      if (hbAlbumLoading) return;
+      hbAlbumLoading = true;
+      fetch('/api/playlist', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          var imgs = (d && d.ok && Array.isArray(d.images)) ? d.images : [];
+          var hit = [];
+          imgs.forEach(function (im) {
+            if (!im || !im.url || hit.length >= 4) return;
+            if (String(im.album || '').trim() === HB_ALBUM_BANNER) hit.push(im.url);
+          });
+          hbAlbumPool = hit.length >= 2 ? hit : null;
+          hbAlbumTried = true;
+        })
+        .catch(function () { hbAlbumPool = null; }) // 网络失败不锁死，下次进首页再试
+        .then(function () {
+          hbAlbumLoading = false;
+          after(hbAlbumPool);
+        });
+    }
+
+    // 普通主题下：先用静态兜底池立即上屏，相册池取到后无缝换池（不空场）
+    function hbEnsureAlbumPool() {
+      hbAlbumLoad(function (pool) {
+        if (!pool || hbPoolKey !== 'default') return;      // 期间切了角色主题
+        if (!document.getElementById('hbStage')) return;    // 期间 pjax 离开
+        if (hbLayers[0] && String(hbLayers[0].querySelector('img').src).indexOf(pool[0]) !== -1) return; // 已是相册池
+        hbMount(pool);
+      });
+    }
+
+    function hbMount(list) {
+      var stage = document.getElementById('hbStage');
+      if (!stage) { hbLayers = []; return; }
+      stage.textContent = '';
+      hbLayers = [];
+      hbZ = 0;
+      list.forEach(function (src, i) {
+        var layer = document.createElement('div');
+        layer.className = 'hb-layer';
+        var img = document.createElement('img');
+        img.alt = '';
+        img.decoding = 'async';
+        if (i === 0) { img.loading = 'eager'; img.fetchPriority = 'high'; } // 首图高优先，其余懒加载
+        else { img.loading = 'lazy'; }
+        img.src = src;
+        layer.appendChild(img);
+        stage.appendChild(layer);
+        hbLayers.push(layer);
+      });
+      hbIndex = 0;
+      if (hbLayers.length) hbShow(0, true);
+    }
+
+    // 切换一张：instant=首帧直出；fast=手动点击（420ms，点下去要立刻有反应）；
+    // 默认=自动轮播 1500ms 慢淡入。
+    // 关键：新层在上淡入，旧层保持不透明直到新层完全盖住再「瞬间隐藏」——
+    // 旧层若同时淡出会出现两层半透明叠在一起（发灰、连点时整体变暗）。
+    function hbShow(i, instant, fast) {
+      var next = hbLayers[i];
+      if (!next) return;
+      var prev = hbLayers[hbIndex];
+      if (!instant && next === prev) return;
+      var fadeMs = (instant || hbPrefersReduced()) ? 0 : (fast ? 320 : 1500);
+
+      // 1) 复位成「无过渡的不可见态」：连点或绕回同一层时也能从 0 重新淡入
+      next.style.transition = 'none';
+      next.classList.remove('is-on');
+      next.style.opacity = '0';
+      next.style.zIndex = '1';
+      void next.offsetWidth;
+
+      // 2) 重启动 Ken Burns（先无动画归零到 1.03，再交回 CSS 从 1.03 推近）
+      var img = next.querySelector('img');
+      if (img) {
+        img.style.animation = 'none';
+        void img.offsetWidth;
+        img.style.animation = '';
+      }
+
+      // 3) 启用过渡并显现
+      if (fadeMs) next.style.transition = 'opacity ' + fadeMs + 'ms ease-out';
+      next.classList.add('is-on');
+      next.style.opacity = '1';
+
+      if (prev && prev !== next) {
+        clearTimeout(prev.__hbFade);
+        prev.style.zIndex = '0';
+        prev.__hbFade = setTimeout(function () { hbHide(prev); }, fadeMs + 40);
+      }
+      hbSweep(next, prev);
+      hbIndex = i;
+    }
+
+    // 瞬间隐藏一层（不做 opacity 淡出：被新层完全盖住时不可见，也不用承担双层半透明的代价）
+    function hbHide(layer) {
+      if (!layer) return;
+      layer.style.transition = 'none';
+      layer.style.opacity = '0';
+      layer.style.zIndex = '0'; // 层级也归零：残留 z=1 会让「谁是当前层」的判断和叠放顺序打结
+      layer.classList.remove('is-on');
+      var im = layer.querySelector('img');
+      if (im) im.style.animation = 'none';
+    }
+
+    function hbPrefersReduced() {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    // 清扫上一轮没来得及隐藏的旧层（定时器被后台节流拖后时也不会有两层同时可见）
+    function hbSweep(keepA, keepB) {
+      hbLayers.forEach(function (l) {
+        if (l === keepA || l === keepB) return;
+        hbHide(l);
+      });
+    }
+
+    function hbNext() {
+      if (hbLayers.length < 2) return;
+      hbShow((hbIndex + 1) % hbLayers.length);
+    }
+
+    // 手动切下一张（点击 banner / 回车空格，2026-11-26）：点了就重置自动轮播计时，
+    // 否则刚点完 6s 内又会被自动切走
+    function hbManualNext() {
+      if (hbLayers.length < 2) return;
+      hbShow((hbIndex + 1) % hbLayers.length, false, true);
+      hbPause();
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (document.documentElement.classList.contains('intro-pending')) return;
+      hbTimer = setInterval(hbNext, HB_INTERVAL);
+    }
+
+    var hbDownX = 0, hbDownY = 0, hbDownValid = false;
+    function hbOnDown(e) {
+      hbDownX = e.clientX || 0;
+      hbDownY = e.clientY || 0;
+      hbDownValid = true;
+    }
+
+    function hbOnClick(e) {
+      if (e.target && e.target.closest && e.target.closest('a, button')) return; // 保底：将来图上有交互元素时不误切
+      // 按下到抬起位移超过 12px 视为滑动页面（手机划一下），不切图；键盘触发的 click（detail=0）跳过该判定
+      if (e.detail !== 0 && hbDownValid && (Math.abs((e.clientX || 0) - hbDownX) > 12 || Math.abs((e.clientY || 0) - hbDownY) > 12)) return;
+      hbManualNext();
+    }
+
+    function hbOnKey(e) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+        e.preventDefault();
+        hbManualNext();
+      }
+    }
+
+    function hbPause() {
+      if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+    }
+
+    function hbVisibility() {
+      if (document.hidden) { hbPause(); return; }
+      if (hbTimer || hbLayers.length < 2) return;
+      if (document.documentElement.classList.contains('intro-pending')) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      hbTimer = setInterval(hbNext, HB_INTERVAL);
+    }
+
+    function hbStart() {
+      hbStop();
+      hbPoolKey = hbPoolKeyOf(document.documentElement.getAttribute('data-accent') || 'terracotta');
+      hbMount(HB_POOLS[hbPoolKey]);
+      if (hbPoolKey === 'default') hbEnsureAlbumPool();
+      // 点击/键盘手动切下一张：先绑再判 reduced——减少动效下不自动轮播，但手动仍可切
+      var banner = document.getElementById('homeBanner');
+      if (banner) {
+        banner.addEventListener('pointerdown', hbOnDown);
+        banner.addEventListener('click', hbOnClick);
+        banner.addEventListener('keydown', hbOnKey);
+      }
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; // 减少动效：只留首图
+      var boot = function () {
+        if (!document.getElementById('hbStage')) return; // 已 pjax 离开
+        hbTimer = setInterval(hbNext, HB_INTERVAL);
+      };
+      // 开场封面期间不起跑：图照常下载，Ken Burns 等揭幕后从 1.03 开始（与 fx-meteors 同款门控）
+      if (document.documentElement.classList.contains('intro-pending')) {
+        hbWaitTimer = setInterval(function () {
+          if (!document.documentElement.classList.contains('intro-pending')) {
+            clearInterval(hbWaitTimer); hbWaitTimer = null; boot();
+          }
+        }, 100);
+      } else {
+        boot();
+      }
+      if (!hbVisibleBound) {
+        hbVisibleBound = true;
+        document.addEventListener('visibilitychange', hbVisibility);
+      }
+    }
+
+    function hbStop() {
+      hbPause();
+      var banner = document.getElementById('homeBanner');
+      if (banner) {
+        banner.removeEventListener('pointerdown', hbOnDown);
+        banner.removeEventListener('click', hbOnClick);
+        banner.removeEventListener('keydown', hbOnKey);
+      }
+      if (hbWaitTimer) { clearInterval(hbWaitTimer); hbWaitTimer = null; }
+      if (hbVisibleBound) { document.removeEventListener('visibilitychange', hbVisibility); hbVisibleBound = false; }
+      hbLayers.forEach(function (l) { clearTimeout(l.__hbFade); }); // 层节点随 <main> 被 pjax 摘除，这里只清引用
+      hbLayers = [];
+      hbIndex = 0;
+      hbZ = 0;
+    }
+
+    // 主题切换：图池跟着换（applyAccent 钩子调用；不在首页时静默）
+    function hbSyncTheme(accent) {
+      if (!document.getElementById('hbStage')) return;
+      var key = hbPoolKeyOf(accent || document.documentElement.getAttribute('data-accent'));
+      if (key === hbPoolKey) return;
+      hbPoolKey = key;
+      hbMount(HB_POOLS[key]);
+      if (key === 'default') hbEnsureAlbumPool();
+    }
+    window.__homeBannerSync = hbSyncTheme;
+
+    // 首页个人资料卡（2026-11-26）：昵称/头像取自后台超管（/api/settings 的 siteAdmin），
+    // 签名用「主页寄语」第一条；任一项缺失就保持 markup 里的默认值
+    function startHomeProfile() {
+      var card = document.querySelector('.home-profile-card');
+      if (!card) return;
+      var img = card.querySelector('.profile-card-img');
+      var nameEl = card.querySelector('.pc-name');
+      var bioEl = card.querySelector('.pc-bio');
+      fetch('/api/settings?t=' + Date.now(), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.ok) return;
+          var pf = d.profile || {};
+          var admin = d.siteAdmin || {};
+          // 昵称：后台资料卡优先 → 超管用户名 → markup 默认
+          if (nameEl && (pf.name || admin.name)) nameEl.textContent = pf.name || admin.name;
+          // 头像：站长形象（超管在「我的」页换头像时同步）
+          if (admin.avatar && img) {
+            img.style.backgroundImage = 'url("' + admin.avatar + '")';
+            img.style.backgroundPosition = 'center';
+          }
+          // 签名：后台填写优先 → 主页寄语第一条
+          var bio = pf.bio || ((d.quotes && d.quotes.length) ? String(d.quotes[0] || '') : '');
+          if (bio && bioEl) bioEl.textContent = bio;
+          // 额外链接：填了才显示（GitHub 固定引用项目地址）
+          var bili = card.querySelector('[data-pc="bili"]');
+          if (bili && pf.bili) { bili.href = pf.bili; bili.classList.add('show'); }
+          var link = card.querySelector('[data-pc="link"]');
+          if (link && pf.linkUrl) {
+            link.href = pf.linkUrl;
+            if (pf.linkLabel) { link.title = pf.linkLabel; link.setAttribute('aria-label', pf.linkLabel); }
+            link.classList.add('show');
+          }
+        })
+        .catch(function () {});
+    }
+
+    // 首页公告条（2026-11-26）：后台「外观 → 站点公告」发布一条；关闭状态按公告文本记 localStorage
+    // （换了新公告会重新出现）。公告为空 / 接口失败 → 保持隐藏，不占位。
+    function startHomeAnnounce() {
+      var box = document.getElementById('homeAnnounce');
+      var textEl = document.getElementById('homeAnnounceText');
+      var btn = document.getElementById('homeAnnounceClose');
+      if (!box || !textEl) return;
+      fetch('/api/settings?t=' + Date.now(), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          var text = d && d.announce ? String(d.announce).trim() : '';
+          if (!text) return;
+          var seen = '';
+          try { seen = localStorage.getItem('yhuoAnnounceSeen') || ''; } catch (e) {}
+          if (seen === text) return; // 同一条公告已关闭过
+          textEl.textContent = text;
+          box.classList.add('show');
+          if (btn) btn.addEventListener('click', function () {
+            box.classList.remove('show');
+            try { localStorage.setItem('yhuoAnnounceSeen', text); } catch (e) {}
+          });
+        })
+        .catch(function () {});
+    }
+
     function startHomeLower() {
       var notesList = document.getElementById('homeNotesList');
-      var statsEl = document.getElementById('homeStats');
+      var statsCard = document.getElementById('homeStatsCard');
       // 快捷入口磁贴 · 指针光斑（SpotlightCard 2026-11-02）：只写 CSS 变量，不改布局。
       Array.prototype.forEach.call(document.querySelectorAll('.home-entry'), function (card) {
         card.addEventListener('pointermove', function (e) {
@@ -6484,7 +6856,7 @@ window.__siteCalendar = (function () {
         card.addEventListener('pointerleave', function () { card.classList.remove('lit'); });
       });
       homeLowerAbort(); // 防重入：先摘上一轮（同 startHomeWeather 按当前 DOM 重查的约定）
-      if (!notesList && !statsEl) return;
+      if (!notesList && !statsCard) return;
       var ctl = new AbortController();
       homeLowerCtl = ctl;
       var signal = ctl.signal;
@@ -6512,34 +6884,31 @@ window.__siteCalendar = (function () {
           });
       }
 
-      if (statsEl) {
+      if (statsCard) {
         fetch('/api/summary', { credentials: 'same-origin', signal })
           .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)); })
           .then(function (d) {
-            if (!statsEl || signal.aborted) return;
+            if (!statsCard || !statsCard.isConnected || signal.aborted) return;
             if (!d || !d.ok || !d.data) throw new Error('bad payload'); // 坑 2：伪 200 也要判
-            var s = d.data;
-            var num = function (v) { var n = Number(v); return isFinite(n) ? Math.round(n).toLocaleString() : '0'; };
-            var parts = [
-              ['已运行 ', num(s.days), ' 天'],
-              ['', num(s.notes), ' 条随笔'],
-              ['', num(s.messages), ' 条留言'],
-              ['', num(s.tracks), ' 首曲目'],
-              ['总访问 ', num(s.totalVisits), ' 次']
-            ];
-            statsEl.textContent = '';
-            parts.forEach(function (p, i) {
-              if (i) statsEl.appendChild(document.createTextNode(' · '));
-              if (p[0]) statsEl.appendChild(document.createTextNode(p[0]));
-              var b = document.createElement('b');
-              b.textContent = p[1];
-              statsEl.appendChild(b);
-              statsEl.appendChild(document.createTextNode(p[2]));
+            var sd = d.data;
+            var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            // 每个统计位 600ms ease-out 从 0 上滚（同关于页站点数据卡），减弱动态直接落终值
+            Array.prototype.forEach.call(statsCard.querySelectorAll('[data-hs]'), function (b) {
+              var target = Number(sd[b.getAttribute('data-hs')]);
+              if (!isFinite(target)) target = 0;
+              if (reduce || !window.requestAnimationFrame) { b.textContent = target.toLocaleString(); return; }
+              var t0 = null;
+              function step(ts) {
+                if (t0 === null) t0 = ts;
+                var p = Math.min(1, (ts - t0) / 600);
+                b.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString();
+                if (p < 1) window.requestAnimationFrame(step);
+              }
+              window.requestAnimationFrame(step);
             });
-            statsEl.hidden = false;
           })
           .catch(function () {
-            if (statsEl && !signal.aborted) statsEl.hidden = true; // 接口挂了：整行让位
+            if (statsCard && !signal.aborted) statsCard.classList.add('hs-hide'); // 接口挂了：整卡让位
           });
       }
     }
@@ -9360,7 +9729,7 @@ window.__siteCalendar = (function () {
         // 视频
         if (!FLAGS_OFF.video) {
           data.videos.forEach(function (v) {
-            push('视频', '视频', stripExt(v.name), function () { pjaxGo('/'); }, { sub: '回首页播放' });
+            push('视频', '视频', stripExt(v.name), function () { pjaxGo('/blog/'); }, { sub: '去预览页播放' });
           });
         }
         // 图片/相册（2026-10-01 随相册页恢复）：点图片 → albumOpenPhoto（已在相册页就地开灯箱，否则跳页自动开）
@@ -9723,7 +10092,7 @@ window.__siteCalendar = (function () {
     var albumCollapsing = null;    // 代际守卫：当前收回轮次的 wall——收尾定时器被系统节流拉长后
                                    // 可能晚到在「重新展开」的状态上，没这个守卫会把新展开误收回去
     // 角色主题相册过滤（站长「角色主题下不显示非当前角色的其他角色相册但要显示默认相册」）：
-    // 主题名 → 相册名前缀候选（中英都认，命一即可）；与首页视频 THEME_VIDEO_RE 同一套前缀约定
+    // 主题名 → 相册名前缀候选（中英都认，命一即可）；与预览页视频 THEME_VIDEO_RE 同一套前缀约定
     var CHAR_THEME_ALBUM_PREFIX = { denia: ['denia', '达妮娅'], aemeath: ['aemeath', '爱弥斯'] };
     var albumThemeRendered = null; // 渲染时的主题名（主题切换钩子比对用，变了才重渲染——比『是否角色主题』细，角色间互切 denia→aemeath 也重滤）
 
@@ -11080,9 +11449,10 @@ window.__siteCalendar = (function () {
 
     var PAGE_MODULES = {
       home: {
-        init: function () { startHomeClock(); startHomeQuote(); startHomeVideo(); startHomeWeather(); startHomeLower(); lyricRebind(); heroGlowFx.start(); },
-        destroy: function () { stopHomeClock(); destroyHomeQuote(); homeLowerAbort(); clearInterval(lyricTypeTimer); lyricTypeTimer = null; heroGlowFx.stop(); }
+        init: function () { startHomeClock(); startHomeQuote(); hbStart(); startHomeAnnounce(); startHomeProfile(); startHomeWeather(); startHomeLower(); lyricRebind(); heroGlowFx.start(); },
+        destroy: function () { stopHomeClock(); destroyHomeQuote(); hbStop(); homeLowerAbort(); clearInterval(lyricTypeTimer); lyricTypeTimer = null; heroGlowFx.stop(); }
       },
+      blog: { init: function () { startPageVideo(); }, destroy: stopPageVideo },
       docs:  { init: function () { initDocsPage(); }, destroy: stopHealthPoll },
       notes: { init: function () { initNotesPage(); }, onHash: function (h) { notesHandleHash(h); } },
       album: { init: function () { initAlbumPage(); }, destroy: destroyAlbumPage },

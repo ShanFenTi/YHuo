@@ -2794,6 +2794,75 @@
       aspect-ratio: 16 / 9;
     }
 
+    /* 预览页视频提示（2026-11-26）：默认不自动播，提示「悬停小窗预览 · 点击播放」；
+       大窗开始播放后（box.is-playing）淡出 */
+    .video-hint {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 240ms var(--ease-out);
+    }
+
+    .video-box.is-playing .video-hint { opacity: 0; }
+
+    /* 触屏没有 hover：提示文案只留「点击播放」（2026-11-26） */
+    .video-hint .vh-touch { display: none; }
+
+    @media (hover: none), (pointer: coarse) {
+      .video-hint .vh-desktop { display: none; }
+      .video-hint .vh-touch { display: inline; }
+    }
+
+    /* 悬停小窗预览（2026-11-26，与后台 .video-hover-preview 同构）：
+       fixed 跟随光标、靠近视口边缘自动收；z 360 压在内容浮层上、让过登录卡 400 */
+    .video-hover-preview {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 360;
+      width: 300px;
+      overflow: hidden;
+      pointer-events: none;
+      background: var(--apple-card);
+      border: 1px solid var(--apple-border);
+      border-radius: 14px;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .video-hover-preview.is-visible { opacity: 1; transform: none; }
+
+    .video-hover-preview video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      background: #000;
+    }
+
+    .video-hover-preview .vhp-title {
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--apple-foreground);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .video-box video {
       display: block;
       width: 100%;

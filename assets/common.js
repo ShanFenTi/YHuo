@@ -961,6 +961,9 @@ window.__siteCalendar = (function () {
     // 播放模式（后台视频页可设置）：seq 顺序循环 / single 单视频循环 / random 随机
     var videoMode = { mode: 'seq', url: '' };
     var videoCtl = null; // AbortController：离页中止 settings / playlist 的 fetch
+    // 2026-11-26 改为「悬停小窗预览、点击大窗播放」（对齐后台视频行的 .video-hover-preview）：
+    // 默认只加载首帧不出声不自动播，鼠标悬停卡片弹出小窗静音循环，点一下才开始播大窗
+    var videoUserPlaying = false;
 
     function isVideoName(n) {
       return /\.(mp4|webm|mov|m4v|ogv)$/i.test(n);
@@ -973,8 +976,11 @@ window.__siteCalendar = (function () {
       if (!pageVideo || !pageVideo.isConnected || FLAGS_OFF.video || !videoList.length) return;
       videoIndex = ((i % videoList.length) + videoList.length) % videoList.length;
       pageVideo.src = videoSrcOf(videoList[videoIndex]);
-      var p = pageVideo.play();
-      if (p && p.catch) p.catch(function () {});
+      // 只有用户点过播放（或已在播）才出声播；首屏只加载首帧，悬停走小窗预览
+      if (videoUserPlaying) {
+        var p = pageVideo.play();
+        if (p && p.catch) p.catch(function () {});
+      }
     }
     // 列表就绪后按当前播放模式选初始视频
     function applyVideoModeStart() {
@@ -1097,10 +1103,96 @@ window.__siteCalendar = (function () {
       playVideoAt(videoIndex + 1); // 播完自动切下一个，到末尾回到第一个
     }
 
+    // ---- 悬停小窗预览（2026-11-26，对齐后台视频行的 .video-hover-preview）----
+    // 仅精确指针设备启用：悬停视频卡 150ms 后在光标旁弹一张浮动小卡（静音循环），
+    // 离开/滚动/正在大窗播放时收起；点卡片才让大播放器出声播。小卡视频独立于 pageVideo。
+    var vpHoverCard = null, vpHoverVideo = null, vpHoverTitle = null;
+    var vpShowTimer = 0, vpRaf = 0, vpX = 0, vpY = 0;
+
+    function vpHoverPosition() {
+      vpRaf = 0;
+      if (!vpHoverCard) return;
+      var w = vpHoverCard.offsetWidth;
+      var h = vpHoverCard.offsetHeight;
+      var gap = 12;
+      var vw = document.documentElement.clientWidth;
+      var vh = document.documentElement.clientHeight;
+      vpHoverCard.style.left = Math.max(gap, Math.min(vpX + 18, vw - w - gap)) + 'px';
+      vpHoverCard.style.top = Math.max(gap, Math.min(vpY + 18, vh - h - gap)) + 'px';
+    }
+
+    function vpHoverBuild() {
+      if (vpHoverCard) return;
+      vpHoverCard = document.createElement('div');
+      vpHoverCard.className = 'video-hover-preview';
+      vpHoverCard.setAttribute('aria-hidden', 'true');
+      vpHoverVideo = document.createElement('video');
+      vpHoverVideo.muted = true;
+      vpHoverVideo.loop = true;
+      vpHoverVideo.playsInline = true;
+      vpHoverVideo.preload = 'auto';
+      vpHoverTitle = document.createElement('div');
+      vpHoverTitle.className = 'vhp-title';
+      vpHoverCard.appendChild(vpHoverVideo);
+      vpHoverCard.appendChild(vpHoverTitle);
+      document.body.appendChild(vpHoverCard);
+    }
+
+    function vpHoverShow() {
+      vpShowTimer = 0;
+      if (!pageVideo || !videoList.length || !pageVideo.paused) return; // 大窗在播就不弹小窗
+      var item = videoList[videoIndex];
+      var src = videoSrcOf(item);
+      vpHoverBuild();
+      vpHoverTitle.textContent = videoNameOf(item);
+      if (vpHoverVideo.getAttribute('src') !== src) vpHoverVideo.src = src;
+      var p = vpHoverVideo.play();
+      if (p && p.catch) p.catch(function () {});
+      vpHoverCard.classList.add('is-visible');
+      if (!vpRaf) vpRaf = window.requestAnimationFrame(vpHoverPosition);
+    }
+
+    function vpHoverHide() {
+      window.clearTimeout(vpShowTimer);
+      vpShowTimer = 0;
+      if (!vpHoverCard) return;
+      vpHoverCard.classList.remove('is-visible');
+      try { vpHoverVideo.pause(); } catch (e) {}
+    }
+
+    function vpHoverMove(e) {
+      vpX = e.clientX;
+      vpY = e.clientY;
+      if (vpHoverCard && vpHoverCard.classList.contains('is-visible') && !vpRaf) {
+        vpRaf = window.requestAnimationFrame(vpHoverPosition);
+      }
+    }
+
+    function vpHoverDestroy() {
+      window.clearTimeout(vpShowTimer);
+      vpShowTimer = 0;
+      if (vpRaf) { window.cancelAnimationFrame(vpRaf); vpRaf = 0; }
+      document.removeEventListener('pointermove', vpHoverMove);
+      window.removeEventListener('scroll', vpHoverHide);
+      if (vpHoverCard && vpHoverCard.parentNode) vpHoverCard.parentNode.removeChild(vpHoverCard);
+      vpHoverCard = null;
+      vpHoverVideo = null;
+      vpHoverTitle = null;
+    }
+
+    // 大窗第一次出声播：记标记（后续切视频保持播放）+ 收小窗 + 隐藏「悬停预览」提示
+    function onPageVideoPlay() {
+      videoUserPlaying = true;
+      vpHoverHide();
+      var box = pageVideo && pageVideo.closest ? pageVideo.closest('.video-box') : null;
+      if (box) box.classList.add('is-playing');
+    }
+
     // 预览页进入：重查元素、取一次播放模式、合并清单后起播
     function startPageVideo() {
       pageVideo = document.getElementById('previewVideo');
       if (!pageVideo) return;
+      videoUserPlaying = false;
       if (videoCtl) { try { videoCtl.abort(); } catch (e) {} }
       videoCtl = new AbortController();
       var signal = videoCtl.signal;
@@ -1112,6 +1204,24 @@ window.__siteCalendar = (function () {
         })
         .catch(function () {});
       pageVideo.addEventListener('ended', onVideoEnded);
+      pageVideo.addEventListener('play', onPageVideoPlay);
+      // 悬停小窗：只在精确指针设备绑（触屏没有 hover，点开大窗即用）
+      var box = pageVideo.closest ? pageVideo.closest('.video-box') : null;
+      var fine = false;
+      try { fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) {}
+      if (box && fine) {
+        box.addEventListener('pointerenter', function (e) {
+          vpX = e.clientX;
+          vpY = e.clientY;
+          window.clearTimeout(vpShowTimer);
+          vpShowTimer = window.setTimeout(vpHoverShow, 150);
+        });
+        box.addEventListener('pointerleave', vpHoverHide);
+        document.addEventListener('pointermove', vpHoverMove);
+        window.addEventListener('scroll', vpHoverHide, { passive: true });
+        // ⚠️ 不要给 box 再挂 click→play()：浏览器原生「点视频画面切换播放/暂停」也会响，
+        // 两边一起动就是「点了又立刻暂停」（2026-11-26 实测）；点击播放交给原生控件/画面
+      }
       autoLoadVideoFolder();
     }
 
@@ -1119,10 +1229,13 @@ window.__siteCalendar = (function () {
     function stopPageVideo() {
       if (pageVideo) {
         pageVideo.removeEventListener('ended', onVideoEnded);
+        pageVideo.removeEventListener('play', onPageVideoPlay);
         try { pageVideo.pause(); } catch (e) {}
         try { pageVideo.removeAttribute('src'); pageVideo.load(); } catch (e) {}
       }
       pageVideo = null;
+      videoUserPlaying = false;
+      vpHoverDestroy();
       if (videoCtl) { try { videoCtl.abort(); } catch (e) {} videoCtl = null; }
     }
 

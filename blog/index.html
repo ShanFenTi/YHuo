@@ -280,6 +280,9 @@
           <p class="card-eyebrow">站点视频 · VIDEO</p>
           <div class="video-box video-box--wide">
             <video id="previewVideo" muted playsinline controls preload="metadata"></video>
+            <!-- 2026-11-26：默认只加载首帧；鼠标悬停弹小窗预览（同后台视频行），点一下才大窗播放。
+                 文案按设备切换：精确指针写「悬停小窗预览」，触屏只写「点击播放」 -->
+            <span class="video-hint" aria-hidden="true"><span class="vh-desktop">悬停小窗预览 · 点击播放</span><span class="vh-touch">点击播放</span></span>
           </div>
         </div>
       </div>

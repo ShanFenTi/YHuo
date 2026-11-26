@@ -961,9 +961,12 @@ window.__siteCalendar = (function () {
     // 播放模式（后台视频页可设置）：seq 顺序循环 / single 单视频循环 / random 随机
     var videoMode = { mode: 'seq', url: '' };
     var videoCtl = null; // AbortController：离页中止 settings / playlist 的 fetch
-    // 2026-11-26 改为「悬停小窗预览、点击大窗播放」（对齐后台视频行的 .video-hover-preview）：
-    // 默认只加载首帧不出声不自动播，鼠标悬停卡片弹出小窗静音循环，点一下才开始播大窗
+    // 2026-11-26 站长「不要这么大一个黑色的东西，整个名字我放上去预览」：
+    // 默认只显示片名清单（无播放器），悬停片名弹小窗静音预览，点片名才展开下方播放器
     var videoUserPlaying = false;
+    var pageVideoListEl = null;
+    var pageVideoStage = null;
+    var pageVideoHint = null;
 
     function isVideoName(n) {
       return /\.(mp4|webm|mov|m4v|ogv)$/i.test(n);
@@ -976,11 +979,58 @@ window.__siteCalendar = (function () {
       if (!pageVideo || !pageVideo.isConnected || FLAGS_OFF.video || !videoList.length) return;
       videoIndex = ((i % videoList.length) + videoList.length) % videoList.length;
       pageVideo.src = videoSrcOf(videoList[videoIndex]);
-      // 只有用户点过播放（或已在播）才出声播；首屏只加载首帧，悬停走小窗预览
+      syncVideoActiveRow();
+      // 只有用户点过片名（或已在播）才出声播；清单态不出声不预载整段
       if (videoUserPlaying) {
+        showPlayerStage();
         var p = pageVideo.play();
         if (p && p.catch) p.catch(function () {});
       }
+    }
+
+    // 展开播放器（点片名后才出现，默认页面只有一个片名清单）
+    function showPlayerStage() {
+      if (pageVideoStage) pageVideoStage.hidden = false;
+      var card = pageVideo && pageVideo.closest ? pageVideo.closest('.preview-video-card') : null;
+      if (card) card.classList.add('is-open');
+      if (pageVideoHint) pageVideoHint.textContent = '切换片名可换片 · 悬停仍可小窗预览';
+    }
+
+    function syncVideoActiveRow() {
+      if (!pageVideoListEl) return;
+      Array.prototype.forEach.call(pageVideoListEl.querySelectorAll('.pvl-item'), function (btn) {
+        btn.classList.toggle('is-active', Number(btn.getAttribute('data-index')) === videoIndex);
+      });
+    }
+
+    // 片名清单：每条一个按钮（悬停预览 / 点击播放）；主题过滤后的 videoList 变了就重渲染
+    function renderVideoList() {
+      if (!pageVideoListEl) return;
+      pageVideoListEl.innerHTML = '';
+      videoList.forEach(function (item, i) {
+        var li = document.createElement('li');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pvl-item';
+        btn.setAttribute('data-index', String(i));
+        var ico = document.createElement('span');
+        ico.className = 'pvl-ico';
+        ico.setAttribute('aria-hidden', 'true');
+        ico.textContent = '▶';
+        var name = document.createElement('span');
+        name.className = 'pvl-name';
+        name.textContent = videoNameOf(item);
+        btn.appendChild(ico);
+        btn.appendChild(name);
+        btn.addEventListener('click', function () {
+          vpHoverHide();
+          videoUserPlaying = true;
+          playVideoAt(i);
+        });
+        li.appendChild(btn);
+        pageVideoListEl.appendChild(li);
+      });
+      syncVideoActiveRow();
     }
     // 列表就绪后按当前播放模式选初始视频
     function applyVideoModeStart() {
@@ -1014,8 +1064,9 @@ window.__siteCalendar = (function () {
       var next = themeFilterVideos(videoListAll, accent || document.documentElement.getAttribute('data-accent') || 'terracotta');
       var cur = videoList.length ? videoSrcOf(videoList[videoIndex]) : '';
       videoList = next;
+      renderVideoList();
       for (var i = 0; i < next.length; i++) {
-        if (videoSrcOf(next[i]) === cur) { videoIndex = i; return; } // 当前视频仍在列表：校正下标接着播，不重载不打断
+        if (videoSrcOf(next[i]) === cur) { videoIndex = i; syncVideoActiveRow(); return; } // 当前视频仍在列表：校正下标接着播，不重载不打断
       }
       applyVideoModeStart(); // 当前视频被滤掉（如正播旧短片时切进 denia）：按播放模式重选
     }
@@ -1023,6 +1074,7 @@ window.__siteCalendar = (function () {
     function playVideoList(list) {
       videoListAll = list;
       videoList = themeFilterVideos(list, document.documentElement.getAttribute('data-accent') || 'terracotta');
+      renderVideoList();
       applyVideoModeStart();
     }
     // 后台清单 + 静态文件夹合并显示：后台的排前面，同名去重
@@ -1047,7 +1099,13 @@ window.__siteCalendar = (function () {
           seen[n] = true;
           combined.push(item);
         });
-        if (combined.length) playVideoList(combined);
+        if (combined.length) {
+          playVideoList(combined);
+        } else {
+          var empty = document.getElementById('previewVideoEmpty');
+          if (empty) empty.hidden = false;
+          if (pageVideoHint) pageVideoHint.hidden = true;
+        }
       });
     }
     function loadVideoStaticNames() {
@@ -1138,13 +1196,12 @@ window.__siteCalendar = (function () {
       document.body.appendChild(vpHoverCard);
     }
 
-    function vpHoverShow() {
+    function vpHoverShow(src, title) {
       vpShowTimer = 0;
-      if (!pageVideo || !videoList.length || !pageVideo.paused) return; // 大窗在播就不弹小窗
-      var item = videoList[videoIndex];
-      var src = videoSrcOf(item);
+      if (!src) return;
+      if (videoUserPlaying && pageVideo && !pageVideo.paused) return; // 大窗在播就不弹小窗
       vpHoverBuild();
-      vpHoverTitle.textContent = videoNameOf(item);
+      vpHoverTitle.textContent = title || '';
       if (vpHoverVideo.getAttribute('src') !== src) vpHoverVideo.src = src;
       var p = vpHoverVideo.play();
       if (p && p.catch) p.catch(function () {});
@@ -1180,19 +1237,48 @@ window.__siteCalendar = (function () {
       vpHoverTitle = null;
     }
 
-    // 大窗第一次出声播：记标记（后续切视频保持播放）+ 收小窗 + 隐藏「悬停预览」提示
+    // 大窗第一次出声播：记标记（后续切片保持播放）+ 展开播放器 + 收小窗
     function onPageVideoPlay() {
       videoUserPlaying = true;
       vpHoverHide();
-      var box = pageVideo && pageVideo.closest ? pageVideo.closest('.video-box') : null;
-      if (box) box.classList.add('is-playing');
+      showPlayerStage();
+    }
+
+    // 片名清单的悬停预览（事件委托：清单会随主题重滤重渲染）
+    function onVideoListOver(e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.pvl-item') : null;
+      if (!btn) return;
+      var idx = Number(btn.getAttribute('data-index'));
+      var item = videoList[idx];
+      if (!item) return;
+      vpX = e.clientX;
+      vpY = e.clientY;
+      window.clearTimeout(vpShowTimer);
+      vpShowTimer = window.setTimeout(function () {
+        vpHoverShow(videoSrcOf(item), videoNameOf(item));
+      }, 150);
+    }
+
+    function onVideoListOut(e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.pvl-item') : null;
+      if (!btn) return;
+      var to = e.relatedTarget;
+      if (to instanceof Element && to.closest && to.closest('.pvl-item') === btn) return;
+      vpHoverHide();
     }
 
     // 预览页进入：重查元素、取一次播放模式、合并清单后起播
+    // 预览页进入：重查元素、取一次播放模式、合并清单后渲染片名清单（点片名才展开播放器）
     function startPageVideo() {
       pageVideo = document.getElementById('previewVideo');
       if (!pageVideo) return;
+      pageVideoListEl = document.getElementById('previewVideoList');
+      pageVideoStage = document.getElementById('previewVideoStage');
+      pageVideoHint = document.getElementById('previewVideoHint');
       videoUserPlaying = false;
+      if (pageVideoStage) pageVideoStage.hidden = true;
+      var card = pageVideo.closest ? pageVideo.closest('.preview-video-card') : null;
+      if (card) card.classList.remove('is-open');
       if (videoCtl) { try { videoCtl.abort(); } catch (e) {} }
       videoCtl = new AbortController();
       var signal = videoCtl.signal;
@@ -1205,22 +1291,15 @@ window.__siteCalendar = (function () {
         .catch(function () {});
       pageVideo.addEventListener('ended', onVideoEnded);
       pageVideo.addEventListener('play', onPageVideoPlay);
-      // 悬停小窗：只在精确指针设备绑（触屏没有 hover，点开大窗即用）
-      var box = pageVideo.closest ? pageVideo.closest('.video-box') : null;
+      // 悬停小窗：只在精确指针设备绑（触屏没有 hover，点片名直接播）
       var fine = false;
       try { fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) {}
-      if (box && fine) {
-        box.addEventListener('pointerenter', function (e) {
-          vpX = e.clientX;
-          vpY = e.clientY;
-          window.clearTimeout(vpShowTimer);
-          vpShowTimer = window.setTimeout(vpHoverShow, 150);
-        });
-        box.addEventListener('pointerleave', vpHoverHide);
+      if (pageVideoHint && !fine) pageVideoHint.textContent = '点击片名播放（下方展开播放器）';
+      if (pageVideoListEl && fine) {
+        pageVideoListEl.addEventListener('pointerover', onVideoListOver);
+        pageVideoListEl.addEventListener('pointerout', onVideoListOut);
         document.addEventListener('pointermove', vpHoverMove);
         window.addEventListener('scroll', vpHoverHide, { passive: true });
-        // ⚠️ 不要给 box 再挂 click→play()：浏览器原生「点视频画面切换播放/暂停」也会响，
-        // 两边一起动就是「点了又立刻暂停」（2026-11-26 实测）；点击播放交给原生控件/画面
       }
       autoLoadVideoFolder();
     }
@@ -1233,7 +1312,17 @@ window.__siteCalendar = (function () {
         try { pageVideo.pause(); } catch (e) {}
         try { pageVideo.removeAttribute('src'); pageVideo.load(); } catch (e) {}
       }
+      if (pageVideoListEl) {
+        pageVideoListEl.removeEventListener('pointerover', onVideoListOver);
+        pageVideoListEl.removeEventListener('pointerout', onVideoListOut);
+      }
+      if (pageVideoStage) {
+        pageVideoStage.hidden = true;
+      }
       pageVideo = null;
+      pageVideoListEl = null;
+      pageVideoStage = null;
+      pageVideoHint = null;
       videoUserPlaying = false;
       vpHoverDestroy();
       if (videoCtl) { try { videoCtl.abort(); } catch (e) {} videoCtl = null; }

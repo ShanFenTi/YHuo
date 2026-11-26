@@ -271,18 +271,19 @@
     <header class="album-bar">
       <p class="album-title">预览 · DEMO</p>
     </header>
-    <!-- 站点视频轮播（2026-11-25 从首页移来）：video 文件夹/后台曲库依次循环播放，
-         静音自动播放、控件可取消静音；播放模式（顺序/单条/随机）与角色主题过滤沿用原首页链路，
+    <!-- 站点视频（2026-11-25 从首页移来；2026-11-26 站长「不要这么大一个黑色的东西，整个名字我放上去预览」）：
+         默认只列片名，悬停片名弹小窗静音预览（同后台视频行），点片名才在下方展开播放器。
+         清单来自 /api/playlist + video 文件夹合并，播放模式（顺序/单条/随机）与角色主题过滤沿用原链路，
          逻辑在 common.js「页面视频」段，PAGE_MODULES.blog 进出页 init/destroy -->
     <div class="tool-block preview-video-block">
       <div class="apple-card preview-video-card">
         <div class="card-padding">
           <p class="card-eyebrow">站点视频 · VIDEO</p>
-          <div class="video-box video-box--wide">
+          <ul class="preview-video-list" id="previewVideoList" aria-label="站点视频清单"></ul>
+          <p class="preview-video-hint" id="previewVideoHint">悬停片名小窗预览 · 点击片名播放</p>
+          <p class="preview-video-empty" id="previewVideoEmpty" hidden>视频清单加载失败。</p>
+          <div class="video-box video-box--wide video-stage" id="previewVideoStage" hidden>
             <video id="previewVideo" muted playsinline controls preload="metadata"></video>
-            <!-- 2026-11-26：默认只加载首帧；鼠标悬停弹小窗预览（同后台视频行），点一下才大窗播放。
-                 文案按设备切换：精确指针写「悬停小窗预览」，触屏只写「点击播放」 -->
-            <span class="video-hint" aria-hidden="true"><span class="vh-desktop">悬停小窗预览 · 点击播放</span><span class="vh-touch">点击播放</span></span>
           </div>
         </div>
       </div>

@@ -2794,35 +2794,71 @@
       aspect-ratio: 16 / 9;
     }
 
-    /* 预览页视频提示（2026-11-26）：默认不自动播，提示「悬停小窗预览 · 点击播放」；
-       大窗开始播放后（box.is-playing）淡出 */
-    .video-hint {
-      position: absolute;
-      left: 50%;
-      bottom: 14px;
-      transform: translateX(-50%);
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: rgba(0, 0, 0, 0.55);
-      color: #fff;
+    /* 预览页视频片名清单（2026-11-26 站长「不要这么大一个黑色的东西，整个名字我放上去预览」）：
+       默认只列片名不显示播放器；悬停片名弹小窗，点片名才在下方展开 .video-stage */
+    .preview-video-list {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+    }
+
+    .pvl-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 9px 10px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--apple-foreground);
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .pvl-item:hover { background: color-mix(in srgb, var(--apple-primary) 8%, transparent); }
+
+    .pvl-item.is-active {
+      background: color-mix(in srgb, var(--apple-primary) 12%, transparent);
+      color: var(--apple-primary);
+      font-weight: 600;
+    }
+
+    .pvl-item:focus-visible { outline: 2px solid var(--apple-primary); outline-offset: 2px; }
+
+    .pvl-ico {
+      flex: none;
+      font-size: 9px;
+      line-height: 1;
+      color: var(--apple-muted-foreground);
+    }
+
+    .pvl-item.is-active .pvl-ico { color: var(--apple-primary); }
+
+    .pvl-name {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .preview-video-hint {
+      margin: 8px 2px 0;
       font-size: 11.5px;
-      letter-spacing: 0.02em;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-      pointer-events: none;
-      opacity: 1;
-      transition: opacity 240ms var(--ease-out);
+      color: var(--apple-muted-foreground);
     }
 
-    .video-box.is-playing .video-hint { opacity: 0; }
-
-    /* 触屏没有 hover：提示文案只留「点击播放」（2026-11-26） */
-    .video-hint .vh-touch { display: none; }
-
-    @media (hover: none), (pointer: coarse) {
-      .video-hint .vh-desktop { display: none; }
-      .video-hint .vh-touch { display: inline; }
+    .preview-video-empty {
+      margin: 10px 2px 0;
+      font-size: 12px;
+      color: var(--apple-muted-foreground);
     }
+
+    /* 点片名后才展开的播放器：默认 hidden，出现时留出与清单的间距 */
+    .video-stage { margin-top: 12px; }
 
     /* 悬停小窗预览（2026-11-26，与后台 .video-hover-preview 同构）：
        fixed 跟随光标、靠近视口边缘自动收；z 360 压在内容浮层上、让过登录卡 400 */

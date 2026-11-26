@@ -6488,7 +6488,8 @@ window.__siteCalendar = (function () {
     }
 
     // =========================
-    // 首页内容区（2026-09-11）：hero 下方「门面」层。最新随笔走 /api/notes → notes/notes.json 回落
+    // 首页内容区（2026-09-11）：hero 左列「门面」层（2026-11-26 从 hero 之外并入 .hero-section，
+    // 为的是让左列高度追上右侧资料卡+统计卡，消掉下方一大片空白）。最新随笔走 /api/notes → notes/notes.json 回落
     // （与随笔页 initNotesPage 同一条数据链），站点数据行走 /api/summary（与关于页 initSiteDataCard 同源，
     // 失败整行保持隐藏——同「失败整卡隐藏」口径）。摘要是纯文本（noteStripMd 剥 md，textContent 装配防注入），
     // 点击经 /notes/#日期 走 pjax，随笔页 onHash（notesHandleHash）负责打开详情。

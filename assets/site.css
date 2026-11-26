@@ -2742,6 +2742,12 @@
     .hero-section {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 300px;
+      /* 2026-11-26：内容区（最新随笔/快捷入口）并进 hero 左列，右列侧栏跨两行。
+         左列 = 问候 + 随笔 + 快捷入口（约 700px），右列 = 资料卡 + 统计卡（约 625px），
+         两列高度对齐后不再有「左列下方一大片空白」 */
+      grid-template-areas:
+        'main side'
+        'lower side';
       gap: 12px 22px;
       align-items: start;
       padding: 26px 0 44px;
@@ -2751,6 +2757,7 @@
     }
 
     .hero-main {
+      grid-area: main;
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -8840,7 +8847,9 @@
     html.ff-ai-boot-hide .home-entry[data-target="ai"] { display: none !important; }
 
     .home-lower {
-      padding: 6px 0 28px;
+      grid-area: lower;
+      padding: 2px 0 0;
+      min-width: 0;
     }
 
     /* 随笔卡被后台整体关闭（隐藏清单）或将来摘除时，入口卡自动满宽不破格 */
@@ -8850,8 +8859,10 @@
 
     .home-lower-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-      gap: 18px;
+      /* 2026-11-26：内容区并进 hero 左列后固定单列堆叠（随笔在上、快捷入口在下）——
+         两卡把左列撑到与右列侧栏同高；原来的宽屏两列是「通栏时代」的排法 */
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
       align-items: stretch;
     }
 
@@ -9035,10 +9046,14 @@
        竖条标题 + 图标行 + 右对齐数值：桌面两列各三行，≤640px 单列六行 */
     /* ===== 右列侧栏：个人资料卡 + 统计卡（2026-11-26）===== */
     .hero-side {
+      grid-area: side;
       display: flex;
       flex-direction: column;
       gap: 14px;
       min-width: 0;
+      /* 侧栏跟手：左列内容比侧栏长时，滚动过程中资料卡/统计卡留在视口内（Mizuki 侧栏同款） */
+      position: sticky;
+      top: 96px;
     }
 
     .home-profile-card { overflow: hidden; }
@@ -9144,21 +9159,26 @@
       background: var(--primary);
     }
 
+    /* 单列竖排、无分隔线（参考站是纯行距排列，线会让它像表格）
+       2026-11-26 补：桌面/平板改 2 列 ×3 行（270px→约 160px），压掉右列与左列的高度差；
+       ≤640 手机端整卡隐藏，不受这条影响 */
     .stat-list {
       list-style: none;
       margin: 4px 0 0;
       padding: 0;
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 16px;
+      row-gap: 0;
     }
 
-    /* 单列竖排、无分隔线（参考站是纯行距排列，线会让它像表格） */
     .stat-list li {
       display: flex;
       align-items: center;
       gap: 9px;
-      padding: 6.5px 2px;
+      padding: 5px 1px;
       font-size: 12.5px;
+      min-width: 0;
     }
 
     .stat-ico {
@@ -9198,16 +9218,53 @@
 
     /* ≤900px：hero 收成单列；右侧栏横排（个人卡定宽 + 统计卡占余下） */
     @media (max-width: 900px) {
-      .hero-section { grid-template-columns: minmax(0, 1fr); }
-      .hero-side { flex-direction: row; align-items: flex-start; gap: 12px; }
+      .hero-section {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          'main'
+          'side'
+          'lower';
+      }
+      .hero-side { position: static; top: auto; flex-direction: row; align-items: flex-start; gap: 12px; }
       .home-profile-card { flex: 0 0 220px; }
       .home-stats-card { flex: 1 1 auto; }
     }
 
-    /* ≤560px：再收成一列堆叠 */
-    @media (max-width: 560px) {
-      .hero-side { flex-direction: column; }
-      .home-profile-card { flex: none; max-width: 340px; }
+    /* ≤640px：手机竖屏版式收口（2026-11-26 补，站长「横竖版都有很多留白」）——
+       ①统计卡整卡隐藏（站长「那就隐藏这个统计卡」）：窄屏六项是单列六行，会把
+         「最新随笔/快捷入口」压到第二屏以下，数据在 /docs/ 关于页小卡仍可看；
+       ②资料卡改横排紧凑卡（头像 78px 在左、昵称/签名/链接在右），高度 321→约 150，
+         同时 align-items:stretch 修掉此前 flex-start 继承造成的 181px 窄卡；
+       ③banner 46vh→38vh、快捷磁贴 84→72、问候区两段 margin 收紧。
+       ⚠️ 统计卡不要改成 JS 显隐：.home-stats-card.hs-hide 是「接口失败整卡隐藏」专用类 */
+    @media (max-width: 640px) {
+      .home-banner { height: 38vh; min-height: 240px; }
+      .hero-side { flex-direction: column; align-items: stretch; }
+      .home-profile-card {
+        flex: none;
+        max-width: none;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 10px 13px 10px 10px;
+      }
+      .home-profile-card .profile-card-img {
+        flex: none;
+        width: 78px;
+        height: 78px;
+        aspect-ratio: auto;
+        border-radius: 14px;
+      }
+      .home-profile-card .card-padding { flex: 1 1 auto; min-width: 0; padding: 0; }
+      .pc-name { margin: 0; font-size: 16px; text-align: left; }
+      .pc-tick { display: none; }
+      .pc-bio { font-size: 11.5px; line-height: 1.5; text-align: left; }
+      .pc-links { justify-content: flex-start; margin-top: 8px; }
+      .pc-links a { width: 30px; height: 30px; border-radius: 9px; }
+      .hero-greeting { margin-bottom: 6px; }
+      .hero-quote { margin-top: 10px; }
+      .home-entry { min-height: 72px; }
+      .home-stats-card { display: none; }
     }
 
     /* 随笔卡整体收起（数据两路都拿不到时不收卡，只给提示行；这里仅备用满宽规则） */
@@ -9223,7 +9280,7 @@
       }
 
       .home-lower {
-        padding-bottom: 22px;
+        padding-bottom: 0; /* 内容区已并进 hero，底部留白统一由 .hero-section 的 padding 负责 */
       }
     }
 

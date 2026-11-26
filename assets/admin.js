@@ -1741,19 +1741,28 @@
   // 跑马灯 resize 重测只挂一次的守卫（模块级；渲染循环里每次重绘都会走到那段代码）
   var mqResizeHooked = false, mqResizeTimer = null;
   var lastListKey = ''; // 上次全量渲染的数据指纹（见 renderList 快路径）
+  // 当前筛选下真正可见的条目（搜索词 + 图片页的相册筛选）。
+  // 口径必须与 renderList / syncSelAll 一致——2026-11-26 修「相册里点全选选中所有照片」：
+  // 旧 handler 只按搜索词过滤，漏了 albumFilter，导致在 9 张图的相册里一按全选变成选中全站 96 张。
+  function visibleItems() {
+    var q = ($('searchInput').value || '').trim().toLowerCase();
+    var arr = items[currentType] || [];
+    var show = arr.filter(function (it) {
+      return !q || (it.title || '').toLowerCase().indexOf(q) > -1;
+    });
+    if (currentType === 'image' && albumFilter === '__none__') {
+      show = show.filter(function (it) { return !(it.album || '').trim(); });
+    } else if (currentType === 'image' && albumFilter) {
+      show = show.filter(function (it) { return (it.album || '').trim() === albumFilter; });
+    }
+    return show;
+  }
+
   function renderList() {
     var list = $('list');
     var arr = items[currentType] || [];
     var q = ($('searchInput').value || '').trim().toLowerCase();
-    var showArr = arr.filter(function (it) {
-      return !q || (it.title || '').toLowerCase().indexOf(q) > -1;
-    });
-    // 相册筛选（仅图片页）
-    if (currentType === 'image' && albumFilter === '__none__') {
-      showArr = showArr.filter(function (it) { return !(it.album || '').trim(); });
-    } else if (currentType === 'image' && albumFilter) {
-      showArr = showArr.filter(function (it) { return (it.album || '').trim() === albumFilter; });
-    }
+    var showArr = visibleItems();
     var filtering = !!q || (currentType === 'image' && !!albumFilter); // 筛选视图只读，不排不拖
     var imgMode = currentType === 'image';
     var ebox = $('empty');
@@ -1774,6 +1783,10 @@
         li.draggable = !filtering || imgMode;
         var h = li.querySelector('.handle');
         if (h) h.style.display = filtering ? 'none' : '';
+        // 快路径复用既有卡片：勾选态也要跟着 selected 同步，否则「全选」只改了数据、
+        // 卡片上的勾选框不动（2026-11-26 实测：批量计数变 2 但 .sel:checked 仍为 0）
+        var cb = li.querySelector('.sel');
+        if (cb) cb.checked = !!selected[li._dataId];
       });
       ebox.hidden = showArr.length > 0;
       syncSelAll(showArr);
@@ -6180,9 +6193,9 @@
   $('searchInput').addEventListener('input', renderList);
   $('selAll').addEventListener('change', function () {
     var checked = this.checked;
-    var q = ($('searchInput').value || '').trim().toLowerCase();
-    (items[currentType] || []).forEach(function (it) {
-      if (q && (it.title || '').toLowerCase().indexOf(q) === -1) return; // 只影响搜索结果里的
+    // 只作用于「当前可见」的条目：搜索词 + 相册筛选都算（修 2026-11-26「相册里全选选中全部照片」）；
+    // 取消全选同样只清可见项，不误伤其他相册里已经勾好的。
+    visibleItems().forEach(function (it) {
       if (checked) selected[it.id] = true; else delete selected[it.id];
     });
     renderList();

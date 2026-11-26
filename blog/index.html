@@ -271,20 +271,17 @@
     <header class="album-bar">
       <p class="album-title">预览 · DEMO</p>
     </header>
-    <!-- 站点视频（2026-11-25 从首页移来；2026-11-26 站长「不要这么大一个黑色的东西，整个名字我放上去预览」）：
-         默认只列片名，悬停片名弹小窗静音预览（同后台视频行），点片名才在下方展开播放器。
-         清单来自 /api/playlist + video 文件夹合并，播放模式（顺序/单条/随机）与角色主题过滤沿用原链路，
+    <!-- 站点视频（2026-11-25 从首页移来；2026-11-26 站长「整个名字我放上去预览就行了」「不要点击展开」）：
+         只列片名，悬停片名弹小窗静音预览（同后台视频行），不渲染任何播放器、点击不展开。
+         清单来自 /api/playlist + video 文件夹合并，播放模式作用于清单呈现、角色主题过滤沿用原链路，
          逻辑在 common.js「页面视频」段，PAGE_MODULES.blog 进出页 init/destroy -->
     <div class="tool-block preview-video-block">
       <div class="apple-card preview-video-card">
         <div class="card-padding">
           <p class="card-eyebrow">站点视频 · VIDEO</p>
           <ul class="preview-video-list" id="previewVideoList" aria-label="站点视频清单"></ul>
-          <p class="preview-video-hint" id="previewVideoHint">悬停片名小窗预览 · 点击片名播放</p>
+          <p class="preview-video-hint" id="previewVideoHint">悬停片名小窗预览</p>
           <p class="preview-video-empty" id="previewVideoEmpty" hidden>视频清单加载失败。</p>
-          <div class="video-box video-box--wide video-stage" id="previewVideoStage" hidden>
-            <video id="previewVideo" muted playsinline controls preload="metadata"></video>
-          </div>
         </div>
       </div>
     </div>

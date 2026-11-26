@@ -2794,8 +2794,8 @@
       aspect-ratio: 16 / 9;
     }
 
-    /* 预览页视频片名清单（2026-11-26 站长「不要这么大一个黑色的东西，整个名字我放上去预览」）：
-       默认只列片名不显示播放器；悬停片名弹小窗，点片名才在下方展开 .video-stage */
+    /* 预览页视频片名清单（2026-11-26 站长「不要这么大一个黑色的东西，整个名字我放上去预览」「不要点击展开」）：
+       只列片名、不渲染任何播放器；悬停片名弹小窗预览（触屏点片名固定弹同一小窗） */
     .preview-video-list {
       list-style: none;
       margin: 10px 0 0;
@@ -2821,12 +2821,6 @@
 
     .pvl-item:hover { background: color-mix(in srgb, var(--apple-primary) 8%, transparent); }
 
-    .pvl-item.is-active {
-      background: color-mix(in srgb, var(--apple-primary) 12%, transparent);
-      color: var(--apple-primary);
-      font-weight: 600;
-    }
-
     .pvl-item:focus-visible { outline: 2px solid var(--apple-primary); outline-offset: 2px; }
 
     .pvl-ico {
@@ -2835,8 +2829,6 @@
       line-height: 1;
       color: var(--apple-muted-foreground);
     }
-
-    .pvl-item.is-active .pvl-ico { color: var(--apple-primary); }
 
     .pvl-name {
       min-width: 0;
@@ -2856,9 +2848,6 @@
       font-size: 12px;
       color: var(--apple-muted-foreground);
     }
-
-    /* 点片名后才展开的播放器：默认 hidden，出现时留出与清单的间距 */
-    .video-stage { margin-top: 12px; }
 
     /* 悬停小窗预览（2026-11-26，与后台 .video-hover-preview 同构）：
        fixed 跟随光标、靠近视口边缘自动收；z 360 压在内容浮层上、让过登录卡 400 */
@@ -6851,10 +6840,10 @@
      applyFeatureFlags / fetchAiConfig 拉到最新配置后会增删同样的类做校正 */
   .ff-docs-off #docsBtn, .ff-album-off #albumBtn,
   .ff-ai-off #aiBtn { display: none !important; }
-  .ff-video-off .video-box { display: none !important; }
+  .ff-video-off .video-box, .ff-video-off .preview-video-block { display: none !important; }
   /* 首访无缓存：可选功能先藏（默认先藏、配置到了再放行；接口失败或超时兜底放行） */
   .ff-boot-hide #docsBtn, .ff-boot-hide #albumBtn,
-  .ff-boot-hide .video-box { display: none !important; }
+  .ff-boot-hide .video-box, .ff-boot-hide .preview-video-block { display: none !important; }
   .ff-ai-boot-hide #aiBtn { display: none !important; }
     /* ===== 悬浮音乐播放器（参考博客站款，后台「外观」可选替换迷你播放条） =====
        变量映射：原站 CSS 依赖它自己的一套 token（--brand/--surface/--nav-pill-bg 等），

@@ -422,7 +422,14 @@ try { document.documentElement.setAttribute('data-theme', localStorage.getItem('
     </div>
     <div class="section-card">
       <p class="section-title">个人资料卡</p>
-      <p class="section-sub">首页右侧那张卡。昵称留空用超管用户名，签名留空用主页寄语第一条；额外链接留空则不显示（GitHub 固定引用项目地址）。</p>
+      <p class="section-sub">首页右侧那张卡。昵称留空用超管用户名，签名留空用主页寄语第一条；额外链接留空则不显示（GitHub 固定引用项目地址）。头像可单独上传一张，只用于这张卡，跟「我的」页与留言板的管理员头像互不影响；不上传时自动使用管理员头像。</p>
+      <div class="bgset-row" style="margin-top:12px">
+        <img id="pcAvatarPreview" class="pc-avatar-preview" hidden alt="首页资料卡头像">
+        <span id="pcAvatarNone" class="meta2">未设置（使用管理员头像）</span>
+        <input type="file" id="pcAvatarInput" accept=".jpg,.jpeg,.png,.gif,.webp" hidden>
+        <button id="pcAvatarUploadBtn" class="ghost" type="button">上传专属头像</button>
+        <button id="pcAvatarClearBtn" class="danger" type="button">恢复默认</button>
+      </div>
       <div class="form-grid">
         <div class="field"><label for="pcName">昵称</label><input id="pcName" maxlength="20" placeholder="留空 = 超管用户名"></div>
         <div class="field"><label for="pcBio">签名</label><input id="pcBio" maxlength="60" placeholder="留空 = 主页寄语第一条"></div>

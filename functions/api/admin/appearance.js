@@ -1,4 +1,4 @@
-// GET /api/admin/appearance → 当前站点默认外观（accent/bg/quotes/blur/flags/player/announce）
+// GET /api/admin/appearance → 当前站点默认外观（accent/bg/quotes/blur/flags/player/announce/profile/profileAvatar）
 // PUT  /api/admin/appearance { accent } | { quote } | { blur } | { flags } → 分字段设置（哪个字段在就处理哪个）
 import { json } from '../../lib/util.js';
 import { ensureSchema } from '../../lib/migrate.js';
@@ -63,7 +63,9 @@ export async function onRequestGet({ env }) {
   const player = await readPlayer(env);
   const announce = await getSetting(env, 'announce');
   const profile = await readProfile(env);
-  return json({ ok: true, accent: accent || null, bg: bg || null, quotes, blur: blur === null ? null : parseInt(blur, 10) || 0, flags, player, announce: announce || '', profile });
+  // 首页资料卡专属头像（2026-11-26）：独立于管理员头像，空 = 前台回落到管理员头像
+  const profileAvatarKey = await getSetting(env, 'profile_avatar');
+  return json({ ok: true, accent: accent || null, bg: bg || null, quotes, blur: blur === null ? null : parseInt(blur, 10) || 0, flags, player, announce: announce || '', profile, profileAvatar: profileAvatarKey ? '/media/' + profileAvatarKey : null });
 }
 
 // 寄语列表：优先读新的 quotes（JSON 数组），旧的单条 quote 自动并入

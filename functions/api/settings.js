@@ -49,12 +49,14 @@ export async function onRequestGet({ env }) {
       }
     } catch {}
     // 底部播放器样式：mini=迷你播放条（默认）/ blog=悬浮播放器（两种款式共用站内曲库）
-    // 首页个人资料卡（2026-11-26）：超管用户名 + 站长形象（site_settings.admin_avatar，
-    // 超管在「我的」页换头像时同步）→ 前台公开只读，不含任何凭据
+    // 首页个人资料卡（2026-11-26）：超管用户名 + 站长形象 → 前台公开只读，不含任何凭据
+    // 头像优先级：后台「外观 → 个人资料卡」专传的首页头像（profile_avatar，可与管理员头像不同）
+    //             → 站长形象（site_settings.admin_avatar，超管在「我的」页换头像时同步）
+    //             → 超管本人 avatar_key；都没有则前台用按主题的立绘/CSS 默认图
     let siteAdmin = { name: 'YHuo', avatar: null };
     try {
       const sup = await env.DB.prepare("SELECT username, avatar_key FROM admin_users WHERE role = 'super' ORDER BY id LIMIT 1").first();
-      const av = map.admin_avatar || (sup && sup.avatar_key) || null;
+      const av = map.profile_avatar || map.admin_avatar || (sup && sup.avatar_key) || null;
       siteAdmin = { name: (sup && sup.username) || 'YHuo', avatar: av ? '/media/' + av : null };
     } catch {}
 

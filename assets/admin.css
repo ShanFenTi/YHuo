@@ -345,6 +345,8 @@
   }
   .bgset-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .bg-preview { width: 160px; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+  /* 首页资料卡专属头像预览（2026-11-26）：圆形小图，与背景图预览同语言 */
+  .pc-avatar-preview { width: 52px; height: 52px; flex: none; object-fit: cover; border-radius: 50%; border: 1px solid var(--border); background: var(--card); }
   .meta2 { color: var(--muted); font-size: 13px; }
   /* AI 供应商管理：左侧列表 + 右侧详情（仿客户端模型设置页） */
   .ai-mgr { display: flex; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--card); min-height: 420px; }

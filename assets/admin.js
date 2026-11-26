@@ -2938,6 +2938,7 @@
         $('pcLinkLabel').value = pf.linkLabel || '';
         $('pcLinkUrl').value = pf.linkUrl || '';
         $('pcState').textContent = (pf.name || pf.bio || pf.bili || pf.linkUrl) ? '已设置' : '未设置（前台走默认）';
+        pcAvatarSet(d.profileAvatar || null);
         $('announceInput').value = d.announce || '';
         $('announceState').textContent = d.announce ? '已上线（访客下次进首页可见）' : '未设置';
       } else if (d._status === 401) {
@@ -3020,6 +3021,60 @@
         toast('资料卡已保存，前台约 1 分钟内生效', 'ok');
       } else toast(d.error || '保存失败', 'err');
     }).catch(function () { toast('网络错误', 'err'); });
+  });
+
+  // 首页资料卡专属头像（2026-11-26）：单独一张图，只喂首页资料卡，与管理员头像互不影响；
+  // 清除后前台回落到管理员头像（/api/settings 的 siteAdmin.avatar 自带三级回落）
+  function pcAvatarSet(url) {
+    var img = $('pcAvatarPreview');
+    var none = $('pcAvatarNone');
+    if (!img || !none) return;
+    if (url) {
+      img.src = url;
+      img.hidden = false;
+      none.hidden = true;
+    } else {
+      img.removeAttribute('src');
+      img.hidden = true;
+      none.hidden = false;
+    }
+  }
+  $('pcAvatarUploadBtn').addEventListener('click', function () { $('pcAvatarInput').click(); });
+  $('pcAvatarInput').addEventListener('change', function () {
+    var f = this.files[0];
+    this.value = '';
+    if (!f) return;
+    if (f.size > 4 * 1024 * 1024) { toast('头像图片不能超过 4MB', 'err'); return; }
+    toast('正在上传资料卡头像…', '', true);
+    var form = new FormData();
+    form.append('file', f);
+    var opts = { method: 'POST', credentials: 'same-origin', body: form };
+    if (typeof AbortController === 'function') {
+      var ctl = new AbortController();
+      opts.signal = ctl.signal;
+      setTimeout(function () { ctl.abort(); }, 60000);
+    }
+    fetch('/api/admin/appearance/profile-avatar', opts)
+      .then(function (res) { return res.json().catch(function () { return { ok: false, error: '响应异常' }; }); })
+      .then(function (d) {
+        if (d.ok) { pcAvatarSet(d.avatar); toast('资料卡头像已更新，前台约 1 分钟内生效', 'ok'); }
+        else toast(d.error || '上传失败', 'err');
+      })
+      .catch(function () { toast('网络错误，上传失败', 'err'); });
+  });
+  $('pcAvatarClearBtn').addEventListener('click', function () {
+    ask({
+      title: '恢复默认头像',
+      msg: '清除这张专属头像？首页资料卡将改回使用管理员头像。',
+      okText: '恢复', danger: true,
+      cb: function (ok) {
+        if (!ok) return;
+        api('/api/admin/appearance/profile-avatar', { method: 'DELETE' }).then(function (d) {
+          if (d.ok) { pcAvatarSet(null); toast('已恢复默认', 'ok'); }
+          else toast(d.error || '操作失败', 'err');
+        });
+      }
+    });
   });
 
   $('announceSaveBtn').addEventListener('click', function () {

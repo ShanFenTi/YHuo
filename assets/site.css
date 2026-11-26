@@ -6490,20 +6490,95 @@
       overflow: hidden;
     }
 
+    /* 2026-11-26 左右排版：左侧品牌栏（纯 CSS 装饰）+ 右侧表单；≤720px 隐品牌栏回单列原形态 */
     .login-card {
-      width: min(340px, 90vw);
-      display: flex;
-      flex-direction: column;
+      width: min(780px, 94vw);
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
       background: var(--apple-card);
       color: var(--apple-card-foreground);
       border: 1px solid var(--apple-border);
       border-radius: var(--radius);
       box-shadow: var(--shadow-md);
-      padding: calc(var(--spacing) * 7) calc(var(--spacing) * 6);
+      padding: 0;
+      overflow: hidden;
       /* 卡片入场：从下方轻轻浮起 */
       opacity: 0;
       transform: translateY(18px) scale(0.97);
       transition: opacity 300ms var(--ease-out), transform 350ms var(--ease-out);
+    }
+
+    /* 左栏只留品牌字标（站长「左边简洁不要介绍」）：居中 + 主题色渐变底 + 一枚装饰圆环 */
+    .login-brand {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 34px;
+      border-right: 1px solid var(--apple-border);
+      background:
+        radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--apple-primary) 20%, transparent), transparent 62%),
+        radial-gradient(90% 70% at 0% 100%, color-mix(in srgb, var(--apple-primary) 12%, transparent), transparent 60%),
+        color-mix(in srgb, var(--apple-primary) 7%, var(--apple-card));
+    }
+
+    /* 右下角装饰圆环（纯 CSS，不引图片，主题色自动跟随） */
+    .login-brand::after {
+      content: '';
+      position: absolute;
+      right: -46px;
+      bottom: -46px;
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      border: 1px solid color-mix(in srgb, var(--apple-primary) 26%, transparent);
+      background: color-mix(in srgb, var(--apple-primary) 10%, transparent);
+      pointer-events: none;
+    }
+
+    .login-brand-logo {
+      margin: 0;
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      /* letter-spacing 会在末字后多留一格，视觉居中补偿 */
+      padding-left: 0.3em;
+      color: var(--apple-foreground);
+    }
+
+    .login-body {
+      display: flex;
+      flex-direction: column;
+      padding: calc(var(--spacing) * 7) calc(var(--spacing) * 6);
+    }
+
+    /* 桌面端品牌栏已有大字标，右侧不再重复；login-sub 升为表单标题（文案随模式变化） */
+    .login-card .login-logo { display: none; }
+    .login-card .login-sub {
+      text-align: left;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--apple-foreground);
+      margin: 0 0 22px;
+    }
+
+    /* ≤720px：品牌栏退场，回到原来的单列居中卡片 */
+    @media (max-width: 720px) {
+      .login-card {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(340px, 90vw);
+      }
+      .login-brand { display: none; }
+      .login-card .login-logo { display: block; }
+      .login-card .login-sub {
+        text-align: center;
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--apple-muted-foreground);
+        margin: 8px 0 24px;
+      }
     }
 
     .login-gate.show .login-card {

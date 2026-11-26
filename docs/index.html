@@ -655,53 +655,59 @@
     </div>
   </div>
 
-  <!-- 登录界面：真实账号体系（开放注册），也可游客进入 -->
+  <!-- 登录界面：真实账号体系（开放注册），也可游客进入。
+       2026-11-26 改左右排版：左侧品牌栏（纯装饰 aria-hidden）+ 右侧表单；≤720px 隐藏品牌栏回单列 -->
   <div class="login-gate hide" id="loginGate" role="dialog" aria-modal="true" aria-label="登录" hidden>
     <form class="login-card" id="loginForm" autocomplete="off">
-      <p class="login-logo">YHUO</p>
-      <p class="login-sub" id="loginSub">欢迎回来，请登录</p>
-      <!-- 邮箱（注册/找回密码模式） -->
-      <label class="login-field" id="emailField" style="display:none">
-        <span>邮箱</span>
-        <input type="email" id="gateEmail" placeholder="you@example.com" autocomplete="email">
-      </label>
-      <!-- 验证码（注册/找回/登录二次验证）：输入框整行 + 发送按钮整行，与其他输入框等宽 -->
-      <div class="login-field" id="codeField" style="display:none">
-        <label class="login-field" style="margin:0">
-          <span>验证码</span>
-          <input type="text" id="gateCode" inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code">
+      <aside class="login-brand" aria-hidden="true">
+        <p class="login-brand-logo">YHUO</p>
+      </aside>
+      <div class="login-body">
+        <p class="login-logo">YHUO</p>
+        <p class="login-sub" id="loginSub">欢迎回来，请登录</p>
+        <!-- 邮箱（注册/找回密码模式） -->
+        <label class="login-field" id="emailField" style="display:none">
+          <span>邮箱</span>
+          <input type="email" id="gateEmail" placeholder="you@example.com" autocomplete="email">
         </label>
-        <button type="button" class="login-btn login-code-btn" id="gateSendCode">发送验证码</button>
+        <!-- 验证码（注册/找回/登录二次验证）：输入框整行 + 发送按钮整行，与其他输入框等宽 -->
+        <div class="login-field" id="codeField" style="display:none">
+          <label class="login-field" style="margin:0">
+            <span>验证码</span>
+            <input type="text" id="gateCode" inputmode="numeric" maxlength="6" placeholder="6 位数字" autocomplete="one-time-code">
+          </label>
+          <button type="button" class="login-btn login-code-btn" id="gateSendCode">发送验证码</button>
+        </div>
+        <!-- 新密码（找回密码模式） -->
+        <label class="login-field" id="newPassField" style="display:none">
+          <span>新密码</span>
+          <input type="password" id="gateNewPass" placeholder="新密码（至少 6 位）" autocomplete="new-password">
+        </label>
+        <label class="login-field" id="loginUserField">
+          <span>账号</span>
+          <input type="text" id="loginUser" placeholder="用户名（2-30 字符）">
+        </label>
+        <label class="login-field" id="loginPassField">
+          <span>密码</span>
+          <input type="password" id="loginPass" placeholder="密码（至少 6 位）">
+        </label>
+        <!-- 注册邮箱开关（2026-10-01）：邮件服务开启且后台未强制时显示；勾选=邮箱注册（可用于找回密码），去勾=纯用户名注册（之后可在个人主页绑定邮箱） -->
+        <label class="login-field login-emailopt" id="emailOptField" style="display:none">
+          <input type="checkbox" id="gateEmailOpt" checked>
+          <span>使用邮箱注册</span>
+        </label>
+        <p class="login-error" id="loginError" hidden>请填写账号和密码</p>
+        <div class="login-actions">
+          <button class="login-btn" type="submit" id="loginSubmitBtn">登 录</button>
+          <button class="login-btn login-register" id="loginRegister" type="button">注 册</button>
+        </div>
+        <div class="login-alt-row">
+          <button type="button" class="login-link" id="forgotBtn" style="display:none">忘记密码？</button>
+          <button type="button" class="login-link" id="backLoginBtn" style="display:none">返回登录</button>
+        </div>
+        <button class="login-guest" id="loginGuest" type="button">游客进入</button>
+        <p class="login-hint">账号免费注册，登录身份保存在本站；也可以游客进入</p>
       </div>
-      <!-- 新密码（找回密码模式） -->
-      <label class="login-field" id="newPassField" style="display:none">
-        <span>新密码</span>
-        <input type="password" id="gateNewPass" placeholder="新密码（至少 6 位）" autocomplete="new-password">
-      </label>
-      <label class="login-field" id="loginUserField">
-        <span>账号</span>
-        <input type="text" id="loginUser" placeholder="用户名（2-30 字符）">
-      </label>
-      <label class="login-field" id="loginPassField">
-        <span>密码</span>
-        <input type="password" id="loginPass" placeholder="密码（至少 6 位）">
-      </label>
-      <!-- 注册邮箱开关（2026-10-01）：邮件服务开启且后台未强制时显示；勾选=邮箱注册（可用于找回密码），去勾=纯用户名注册（之后可在个人主页绑定邮箱） -->
-      <label class="login-field login-emailopt" id="emailOptField" style="display:none">
-        <input type="checkbox" id="gateEmailOpt" checked>
-        <span>使用邮箱注册</span>
-      </label>
-      <p class="login-error" id="loginError" hidden>请填写账号和密码</p>
-      <div class="login-actions">
-        <button class="login-btn" type="submit" id="loginSubmitBtn">登 录</button>
-        <button class="login-btn login-register" id="loginRegister" type="button">注 册</button>
-      </div>
-      <div class="login-alt-row">
-        <button type="button" class="login-link" id="forgotBtn" style="display:none">忘记密码？</button>
-        <button type="button" class="login-link" id="backLoginBtn" style="display:none">返回登录</button>
-      </div>
-      <button class="login-guest" id="loginGuest" type="button">游客进入</button>
-      <p class="login-hint">账号免费注册，登录身份保存在本站；也可以游客进入</p>
     </form>
   </div>
 

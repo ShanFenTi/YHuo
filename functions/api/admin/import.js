@@ -66,12 +66,23 @@ export async function onRequestPost({ request, env }) {
     const key = `${type}/${crypto.randomUUID()}.${ext || (mime.split('/')[1] || 'bin')}`;
     await env.MEDIA.put(key, buf, { metadata: { mime: mime || 'application/octet-stream' } });
 
-    sortOrder += 1;
+    // 原子去重插入：SELECT-then-INSERT 两步在并发下会双写（2026-11-26 实锤：同时开两个后台标签页
+    // 各跑一轮静态同步，20 张图被导了两份），改成 INSERT…WHERE NOT EXISTS 单语句，
+    // 第二个请求的 changes=0 就跳过并删掉刚写进 KV 的孤儿文件
     const album = String((f && f.album) || '').trim().slice(0, 60);
-    await env.DB
-      .prepare('INSERT INTO media (type, title, r2_key, mime, size, sort_order, album) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(type, title, key, mime, buf.byteLength, sortOrder, album)
+    const ins = await env.DB
+      .prepare(
+        'INSERT INTO media (type, title, r2_key, mime, size, sort_order, album) ' +
+          'SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM media WHERE type = ? AND title = ?)'
+      )
+      .bind(type, title, key, mime, buf.byteLength, sortOrder + 1, album, type, title)
       .run();
+    if (!ins.meta || !Number(ins.meta.changes || 0)) {
+      await env.MEDIA.delete(key); // 并发窗口被另一请求抢先插入：回收孤儿
+      skipped.push(title);
+      continue;
+    }
+    sortOrder += 1;
     // 清单里带了相册就保证 albums 表有对应行（同 upload.js；2026-10-11 达妮娅主题素材批量导入用）
     if (album) {
       await env.DB.prepare('INSERT OR IGNORE INTO albums (name) VALUES (?)').bind(album).run();

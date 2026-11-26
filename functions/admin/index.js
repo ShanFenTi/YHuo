@@ -225,6 +225,8 @@ try { document.documentElement.setAttribute('data-theme', localStorage.getItem('
             <button type="button" class="sb-clear" data-for="searchInput" title="清空搜索" aria-label="清空搜索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
           </span>
           <button id="batchDelBtn" class="danger" hidden>删除所选</button>
+          <!-- 重复条目清理（2026-11-26）：同标题出现多条时才显示；保留最早一条，删除其余 -->
+          <button id="dedupeBtn" class="ghost" type="button" hidden>清理重复项</button>
         </div>
         <ul class="list" id="list"></ul>
         <div class="empty-state" id="empty" hidden>

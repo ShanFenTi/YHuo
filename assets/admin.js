@@ -1615,6 +1615,26 @@
     $('batchDelBtn').textContent = '删除所选 (' + n + ')';
   }
 
+  // 重复标题条目数（仅当前子页）：静态同步并发时曾把同一文件导两份（2026-11-26 实锤），
+  // 有重复才显示「清理重复项」按钮；清理由 /api/admin/dedupe 完成（保留 id 最小的一条）
+  function duplicateCount() {
+    var seen = {};
+    var dup = 0;
+    (items[currentType] || []).forEach(function (it) {
+      if (seen[it.title]) dup++;
+      else seen[it.title] = true;
+    });
+    return dup;
+  }
+
+  function updateDedupeBtn() {
+    var btn = $('dedupeBtn');
+    if (!btn) return;
+    var n = duplicateCount();
+    btn.hidden = n === 0;
+    btn.textContent = '清理重复项 (' + n + ')';
+  }
+
   // ---------- 音乐歌词：补传/替换/移除（存 media.lrc 列，/api/playlist 随清单下发前台） ----------
   function uploadLrc(it) {
     var inp = document.createElement('input');
@@ -1791,6 +1811,7 @@
       ebox.hidden = showArr.length > 0;
       syncSelAll(showArr);
       updateBatchBtn();
+      updateDedupeBtn();
       if (imgMode) rebuildAlbumControls(); // 侧栏 active 高亮/上传提示跟 albumFilter 走
       return;
     }
@@ -2120,6 +2141,7 @@
     }
     syncSelAll(showArr);
     updateBatchBtn();
+    updateDedupeBtn();
     renderStorage();
     if (currentType === 'image') rebuildAlbumControls();
     lastListKey = dataKey; // 全量重建完成后记录指纹，之后的筛选/搜索切换走快路径
@@ -6201,6 +6223,30 @@
     renderList();
   });
   $('batchDelBtn').addEventListener('click', deleteSelected);
+  // 清理重复标题条目（2026-11-26）：只清当前子页；保留每个标题最早的一条，其余连 KV 文件一起删
+  $('dedupeBtn').addEventListener('click', function () {
+    var n = duplicateCount();
+    if (!n) return;
+    var label = currentType === 'image' ? '图片' : currentType === 'music' ? '音乐' : '视频';
+    ask({
+      title: '清理重复项',
+      msg: '当前' + label + '里有 ' + n + ' 条重复标题的条目（同标题多份拷贝）。将保留每个标题最早的一条，删除其余条目及其文件，不可恢复。',
+      okText: '清理', danger: true,
+      cb: function (ok) {
+        if (!ok) return;
+        api('/api/admin/dedupe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: currentType })
+        }).then(function (d) {
+          if (d.ok) {
+            toast('已清理 ' + d.removed + ' 条重复条目', 'ok');
+            loadList().then(renderList);
+          } else toast(d.error || '清理失败', 'err');
+        }).catch(function () { toast('网络错误', 'err'); });
+      }
+    });
+  });
 
   // ---------- 相册侧栏事件 ----------
   $('albumSideNewBtn').addEventListener('click', function () {

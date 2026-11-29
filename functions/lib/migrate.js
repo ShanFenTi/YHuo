@@ -24,6 +24,15 @@ const DDL = [
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
   `CREATE INDEX IF NOT EXISTS idx_media_type_order ON media (type, sort_order, id)`,
+  // 媒体删除墓碑（2026-11-29）：静态媒体自动同步只补「库里还没有的清单文件」，
+  // 后台删过的条目若不留痕，下次打开后台会被清单原样重新导入（站长实报「云端都删除了又给我恢复了」）。
+  // 删除时写 (type,title)；import 遇到墓碑直接跳过；手动上传同名文件会清墓碑（有意恢复）
+  `CREATE TABLE IF NOT EXISTS media_deleted (
+    type       TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    deleted_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (type, title)
+  )`,
   // 前台用户（开放注册），与管理员 admin_users 分开
   `CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -46,11 +46,17 @@ export async function onRequestDelete({ env, params }) {
   const id = Number(params.id);
   if (!Number.isInteger(id)) return json({ ok: false, error: '参数错误' }, 400);
 
-  const row = await env.DB.prepare('SELECT r2_key, cover FROM media WHERE id = ?').bind(id).first();
+  const row = await env.DB.prepare('SELECT type, title, r2_key, cover FROM media WHERE id = ?').bind(id).first();
   if (!row) return json({ ok: false, error: '条目不存在' }, 404);
 
   await env.MEDIA.delete(row.r2_key);
   if (row.cover) await env.MEDIA.delete(row.cover); // 专辑封面一并清理
   await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
+  // 留墓碑：静态媒体自动同步（/api/admin/import）遇到同 type+title 会跳过，
+  // 否则下次打开后台会把这个文件从清单里重新导进来（2026-11-29 站长实报「云端删了又被恢复」）
+  await env.DB
+    .prepare('INSERT OR IGNORE INTO media_deleted (type, title) VALUES (?, ?)')
+    .bind(row.type, row.title)
+    .run();
   return json({ ok: true });
 }

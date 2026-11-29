@@ -31,6 +31,12 @@ export async function onRequestPost({ request, env }) {
   const existing = new Set(
     (await env.DB.prepare('SELECT title FROM media WHERE type = ?').bind(type).all()).results.map((r) => r.title)
   );
+  // 后台删过的条目（media_deleted 墓碑）一律跳过：静态清单还在，不留墓碑的话下次打开后台
+  // 又会把这个文件重新导回来（2026-11-29 站长「云端都删除了又给我恢复了」）。
+  // 想恢复某条：在后台手动上传同名文件（upload 会清墓碑）或在 D1 删掉对应墓碑行
+  const tombstoned = new Set(
+    (await env.DB.prepare('SELECT title FROM media_deleted WHERE type = ?').bind(type).all()).results.map((r) => r.title)
+  );
 
   const next = await env.DB
     .prepare('SELECT COALESCE(MAX(sort_order), 0) AS v FROM media WHERE type = ?')
@@ -42,7 +48,7 @@ export async function onRequestPost({ request, env }) {
   const skipped = [];
   for (const f of files) {
     const title = String((f && f.title) || '').trim().slice(0, 200);
-    if (!title || existing.has(title)) { skipped.push(title || '(无标题)'); continue; }
+    if (!title || existing.has(title) || tombstoned.has(title)) { skipped.push(title || '(无标题)'); continue; }
 
     let url;
     try {

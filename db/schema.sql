@@ -45,6 +45,16 @@ CREATE TABLE IF NOT EXISTS media (
 );
 CREATE INDEX IF NOT EXISTS idx_media_type_order ON media (type, sort_order, id);
 
+-- 媒体删除墓碑（2026-11-29）：静态媒体自动同步只补库里没有的清单文件；后台删过的条目
+-- 若不留痕会被清单重新导入。删除时写 (type,title)，/api/admin/import 遇到即跳过；
+-- 手动上传同名文件会清墓碑（有意恢复）。
+CREATE TABLE IF NOT EXISTS media_deleted (
+  type       TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  deleted_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (type, title)
+);
+
 -- 前台用户（开放注册），与管理员 admin_users 分开
 CREATE TABLE IF NOT EXISTS users (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,

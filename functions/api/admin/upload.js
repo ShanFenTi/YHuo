@@ -77,6 +77,8 @@ export async function onRequestPost({ request, env }) {
   if (album) {
     await env.DB.prepare('INSERT OR IGNORE INTO albums (name) VALUES (?)').bind(album).run();
   }
+  // 手动上传同名文件 = 有意恢复：清掉删除墓碑，否则静态同步以后也一直跳过它（2026-11-29）
+  await env.DB.prepare('DELETE FROM media_deleted WHERE type = ? AND title = ?').bind(type, title).run();
 
   return json({
     ok: true,
